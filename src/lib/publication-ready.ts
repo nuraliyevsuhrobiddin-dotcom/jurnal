@@ -6,6 +6,8 @@ import { articleSchema } from './article-validation';
 import { internationalMetadataGaps } from './international-metadata';
 
 export class PublicationError extends Error {}
+/** The requested page range overlaps another published article in the same issue. */
+export class IssuePageConflictError extends PublicationError {}
 
 export function getIssueOccupiedPages(issueId: string, published: Article[], excludeArticleId?: string) {
   return published
@@ -36,7 +38,7 @@ export function assertIssuePageRangeAvailable(article: Article, published: Artic
     const nextPage = nextAvailableIssuePage(issue_id, published, article.id);
     const count = Math.max(1, page_last - page_first + 1);
     const suggestedLast = nextPage + count - 1;
-    throw new PublicationError(`Bu jurnal sonida ${conflict.page_first}–${conflict.page_last} sahifalari boshqa maqolaga ajratilgan. Tavsiya etilgan bo‘sh sahifalar: ${nextPage}–${suggestedLast}. Bo‘sh sahifa diapazonini belgilang va PDF’ni qayta tayyorlang.`);
+    throw new IssuePageConflictError(`Bu jurnal sonida ${conflict.page_first}–${conflict.page_last} sahifalari boshqa maqolaga ajratilgan. Tavsiya etilgan bo‘sh sahifalar: ${nextPage}–${suggestedLast}. Bo‘sh sahifa diapazonini belgilang va PDF’ni qayta tayyorlang.`);
   }
 }
 

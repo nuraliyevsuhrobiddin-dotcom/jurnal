@@ -3,10 +3,10 @@ import { after, NextRequest, NextResponse } from 'next/server';
 import { updateArticle, updateArticleStatus, getArticleById, deleteArticle, getJournalSettings, getPublishedArticles } from '@/lib/db';
 import { Article, ArticleStatus } from '@/types/journal';
 import { articleSchema, articleUpdateSchema, articleClearFields, authorMetadata } from '@/lib/article-validation';
-import { PublicationError, nextAvailableIssuePage } from '@/lib/publication-ready';
+import { IssuePageConflictError, PublicationError, nextAvailableIssuePage } from '@/lib/publication-ready';
 import { queueArticleNotifications } from '@/lib/publication-notifications';
 import { drainNotificationQueue, mailConfigured } from '@/lib/notifications';
-import { ArticleConflictError } from '@/lib/remote-db';
+import { ArticleConflictError, ArticlePageConflictError } from '@/lib/remote-db';
 import { readManuscript } from '@/lib/manuscript-storage';
 import { saveArticlePdf, readArticlePdf } from '@/lib/pdf/storage';
 import { manuscriptToPdf, publicationBodyPageCount } from '@/lib/pdf/manuscript-conversion';
@@ -16,56 +16,61 @@ import { JournalSettings } from '@/types/journal';
 
 export const maxDuration = 60;
 
+/**
+ * Only first publication is placed automatically. A published article keeps its
+ * printed pages unless an editor moves it on purpose; its stored PDF would also
+ * no longer match a range chosen here.
+ */
+function canAutoPlacePages(error: unknown, current: Article, issueId?: string) {
+  return Boolean(issueId) && current.status !== 'published'
+    && (error instanceof IssuePageConflictError || error instanceof ArticlePageConflictError);
+}
+
+/**
+ * Publish an article whose requested pages are taken: typeset it again from the
+ * next free page of its issue, save it with the editor's other pending changes,
+ * then publish. Returns null when there is no source to rebuild the PDF from.
+ */
 async function resolvePageConflictAndPublish(
   id: string,
   article: Article,
   settings: JournalSettings,
-  changeNote?: string
+  pendingUpdates: Partial<Article> = {}
 ): Promise<Article | null> {
   if (!article.issue_id) return null;
   const published = await getPublishedArticles({ issueId: article.issue_id });
-  const nextFirst = nextAvailableIssuePage(article.issue_id, published, id);
+  const pageFirst = nextAvailableIssuePage(article.issue_id, published, id);
   const manuscriptId = article.manuscript_file_url?.match(/^\/api\/admin\/manuscripts\/([a-f0-9-]{36})$/i)?.[1];
   const stored = manuscriptId ? await readManuscript(manuscriptId) : null;
 
+  let pdf: Uint8Array;
+  let pageLast: number;
   if (stored) {
-    const sourceBytes = new Uint8Array(stored.bytes);
-    const ext = stored.metadata.extension || 'docx';
-    const original = await manuscriptToPdf(sourceBytes, ext, settings, { ...article, page_first: nextFirst });
-    const pageCount = publicationBodyPageCount(await PDFDocument.load(original));
-    const prepared = { ...article, page_first: nextFirst, page_last: nextFirst + pageCount - 1 };
-    const merged = ext === 'pdf' ? await assemblePublicationPdf(prepared, settings, original) : original;
-    const savedPath = await saveArticlePdf(id, merged);
-    await updateArticle(id, {
-      pdf_url: `/api/articles/${id}/pdf`,
-      pdf_file_size: merged.length,
-      page_first: nextFirst,
-      page_last: prepared.page_last,
-      pdf_storage_path: savedPath,
-      change_note: changeNote || `Sahifalar avtomatik tartiblandi (${nextFirst}–${prepared.page_last})`,
-    });
-    return updateArticleStatus(id, 'published');
+    const extension = stored.metadata.extension;
+    const original = await manuscriptToPdf(new Uint8Array(stored.bytes), extension, settings, { ...article, page_first: pageFirst });
+    pageLast = pageFirst + publicationBodyPageCount(await PDFDocument.load(original)) - 1;
+    pdf = extension === 'pdf' ? await assemblePublicationPdf({ ...article, page_first: pageFirst, page_last: pageLast }, settings, original) : original;
+  } else {
+    const current = await readArticlePdf(id);
+    if (!current) return null;
+    pageLast = pageFirst + publicationBodyPageCount(await PDFDocument.load(current)) - 1;
+    pdf = await assemblePublicationPdf({ ...article, page_first: pageFirst, page_last: pageLast }, settings, current);
   }
 
-  const pdfBytes = await readArticlePdf(id);
-  if (pdfBytes) {
-    const originalDoc = await PDFDocument.load(pdfBytes);
-    const pageCount = publicationBodyPageCount(originalDoc);
-    const prepared = { ...article, page_first: nextFirst, page_last: nextFirst + pageCount - 1 };
-    const reassembled = await assemblePublicationPdf(prepared, settings, pdfBytes);
-    const savedPath = await saveArticlePdf(id, reassembled);
-    await updateArticle(id, {
-      pdf_url: `/api/articles/${id}/pdf`,
-      pdf_file_size: reassembled.length,
-      page_first: nextFirst,
-      page_last: prepared.page_last,
-      pdf_storage_path: savedPath,
-      change_note: changeNote || `Sahifalar avtomatik tartiblandi (${nextFirst}–${prepared.page_last})`,
-    });
-    return updateArticleStatus(id, 'published');
-  }
-
-  return null;
+  // Save every other edit from this request together with the new pages. The
+  // publish step reads the PDF through the saved storage path, so it follows.
+  const edits: Partial<Article> = { ...pendingUpdates };
+  delete edits.status;
+  await updateArticle(id, {
+    ...edits,
+    pdf_url: `/api/articles/${id}/pdf`,
+    pdf_file_size: pdf.length,
+    pdf_storage_path: await saveArticlePdf(id, pdf),
+    page_first: pageFirst,
+    page_last: pageLast,
+    change_note: edits.change_note || `Sahifalar avtomatik tartiblandi (${pageFirst}–${pageLast})`,
+  });
+  return updateArticleStatus(id, 'published');
 }
 
 async function savedArticleResponse(previous: Article, updated: Article) {
@@ -119,17 +124,9 @@ export async function PATCH(
       try {
         updated = await updateArticleStatus(id, body.status, body.retraction_reason);
       } catch (err) {
-        const isPageConflict = (
-          (err instanceof PublicationError && err.message.includes('sahifalari boshqa maqolaga ajratilgan')) ||
-          (err instanceof ArticleConflictError && err.message.includes('sahifalar'))
-        );
-        if (body.status === 'published' && isPageConflict && previous.issue_id) {
-          const settings = await getJournalSettings();
-          updated = await resolvePageConflictAndPublish(id, previous, settings);
-          if (!updated) throw err;
-        } else {
-          throw err;
-        }
+        if (body.status !== 'published' || !canAutoPlacePages(err, previous, previous.issue_id)) throw err;
+        updated = await resolvePageConflictAndPublish(id, previous, await getJournalSettings());
+        if (!updated) throw err;
       }
       if (!updated) return NextResponse.json({ error: 'Article not found' }, { status: 404 });
       return savedArticleResponse(previous, updated);
@@ -175,17 +172,9 @@ export async function PATCH(
     try {
       updated = await updateArticle(id, updates);
     } catch (err) {
-      const isPageConflict = (
-        (err instanceof PublicationError && err.message.includes('sahifalari boshqa maqolaga ajratilgan')) ||
-        (err instanceof ArticleConflictError && err.message.includes('sahifalar'))
-      );
-      if ((updates.status || candidate.status) === 'published' && isPageConflict && candidate.issue_id) {
-        const settings = await getJournalSettings();
-        updated = await resolvePageConflictAndPublish(id, candidate, settings, updates.change_note);
-        if (!updated) throw err;
-      } else {
-        throw err;
-      }
+      if (candidate.status !== 'published' || !canAutoPlacePages(err, current, candidate.issue_id)) throw err;
+      updated = await resolvePageConflictAndPublish(id, candidate, await getJournalSettings(), updates);
+      if (!updated) throw err;
     }
     if (!updated) return NextResponse.json({ error: 'Article not found' }, { status: 404 });
     return savedArticleResponse(current, updated);

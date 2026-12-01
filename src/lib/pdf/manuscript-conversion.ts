@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { isDocxArchive } from '@/lib/docx-validation';
 import { parseDocxFile } from './docx-parser';
 import { attachPublicationCover, embedJournalFonts, wrapPublicationText } from './generator';
-import { drawBodyIdentity, embedPublicationSeal, publicationAccent } from './publication-design';
+import { drawBodyIdentity, embedPublicationSeal, publicationAccent, PUBLICATION_SOURCE_LAYOUT } from './publication-design';
 import type { JournalSettings } from '@/types/journal';
 import { policyIds } from '@/types/policies';
 import { getPolicyDocument } from '@/lib/policies';
@@ -394,7 +394,7 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
     pdf.setSubject(article.doi ? `https://doi.org/${article.doi}` : settings.journal_name);
   }
   pdf.setCreator(settings.journal_name);
-  pdf.setKeywords(['AGM_FULL_ARTICLE_V2', `AGM_BODY_PAGES:${pdf.getPageCount()}`, `AGM_BODY_FIRST:${article?.page_first || 1}`]);
+  pdf.setKeywords(['AGM_FULL_ARTICLE_V2', PUBLICATION_SOURCE_LAYOUT, `AGM_BODY_PAGES:${pdf.getPageCount()}`, `AGM_BODY_FIRST:${article?.page_first || 1}`]);
   if (!article) return pdf.save();
   return attachPublicationCover(article, settings, await pdf.save());
 }

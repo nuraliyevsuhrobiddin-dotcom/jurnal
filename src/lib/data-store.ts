@@ -223,6 +223,12 @@ const TEST_ARTICLES: Article[] = [
   }
 ];
 
+// Fictional record for tests only (example.org addresses).
+const TEST_EDITORIAL_BOARD: EditorialBoardMember[] = [{
+  id: 'ed-test-1', full_name: 'Test Editor', academic_title: 'Bosh muharrir', academic_degree: 'PhD',
+  affiliation: 'Example Research Institute', country: 'O‘zbekiston', email: 'editor@example.org',
+  role: 'editor_in_chief', order_index: 1, is_active: true,
+}];
 const TEST_CERTIFICATES: Certificate[] = [
   {
     id: 'cert-1',
@@ -326,73 +332,8 @@ export class JournalStore {
   collectionReleases: Record<string, string> = {};
   articleVersions: import('@/types/journal').ArticleVersion[] = [];
 
-  editorialBoard: EditorialBoardMember[] = [
-    {
-      id: 'ed-1',
-      full_name: 'Akademik Shavkat Ayupov',
-      academic_title: 'Bosh muharrir',
-      academic_degree: 'Fizika-matematika fanlari doktori, professor, O‘zR FA akademigi',
-      affiliation: 'O‘zR Fanlar akademiyasi V.I.Romanovskiy nomidagi Matematika instituti',
-      country: 'O‘zbekiston',
-      email: 'editor@agmjoural.uz',
-      orcid: '0000-0002-3341-9921',
-      role: 'editor_in_chief',
-      order_index: 1,
-      is_active: true,
-    },
-    {
-      id: 'ed-2',
-      full_name: 'Prof. Dr. Michael Henderson',
-      academic_title: 'Bosh muharrir o‘rinbosari',
-      academic_degree: 'PhD, Computer Science & Systems Modeling',
-      affiliation: 'Technical University of Munich (TUM)',
-      country: 'Germaniya',
-      email: 'm.henderson@tum.de',
-      orcid: '0000-0001-7890-1234',
-      role: 'deputy_editor',
-      order_index: 2,
-      is_active: true,
-    },
-    {
-      id: 'ed-3',
-      full_name: 'Prof. Dilshod Tojiyev',
-      academic_title: 'Tahririyat hay‘ati a‘zosi',
-      academic_degree: 'Texnika fanlari doktori, professor',
-      affiliation: 'Muhammad al-Xorazmiy nomidagi TATU',
-      country: 'O‘zbekiston',
-      email: 'd.tojiyev@tuit.uz',
-      orcid: '0000-0002-6543-2109',
-      role: 'editorial_board_member',
-      order_index: 3,
-      is_active: true,
-    },
-    {
-      id: 'ed-4',
-      full_name: 'Dr. Elena Petrova',
-      academic_title: 'Tahririyat hay‘ati a‘zosi',
-      academic_degree: 'DSc, Applied Mathematics & Data Analytics',
-      affiliation: 'Lomonosov Moscow State University',
-      country: 'Rossiya',
-      email: 'elena.petrova@msu.ru',
-      orcid: '0000-0003-1122-3344',
-      role: 'editorial_board_member',
-      order_index: 4,
-      is_active: true,
-    },
-    {
-      id: 'ed-5',
-      full_name: 'Dr. Sardor Mirzayev',
-      academic_title: 'Mas‘ul kotib',
-      academic_degree: 'PhD in Information Security',
-      affiliation: 'AGM Journal tahririyati',
-      country: 'O‘zbekiston',
-      email: 'secretary@agmjoural.uz',
-      orcid: '0000-0002-9876-5432',
-      role: 'managing_editor',
-      order_index: 5,
-      is_active: true,
-    }
-  ];
+  // Board members are added in the admin panel with their consent; none are invented here.
+  editorialBoard: EditorialBoardMember[] = process.env.VITEST ? [...TEST_EDITORIAL_BOARD] : [];
 
   public static getInstance(): JournalStore {
     if (!JournalStore.instance) {

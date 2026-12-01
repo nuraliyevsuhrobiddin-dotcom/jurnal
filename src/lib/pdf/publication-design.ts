@@ -5,8 +5,21 @@ import sharp from 'sharp';
 import { PDFDocument, PDFPage, PDFFont, PDFString, rgb } from 'pdf-lib';
 import type { Article, JournalSettings } from '@/types/journal';
 import { resolveSubjectId } from '@/lib/subjects';
+import { DEFAULT_SITE_URL } from '@/lib/site-url';
 
 export const PUBLICATION_DESIGN = 'AGM_ATLAS_1';
+/**
+ * Marks a publication PDF built from its original manuscript by the current
+ * conversion code. Delivery serves such files as stored instead of rebuilding
+ * them. Bump the number whenever DOCX typesetting or PDF framing changes, so
+ * existing publications are rebuilt from their source again.
+ */
+export const PUBLICATION_SOURCE_LAYOUT = 'AGM_SOURCE_LAYOUT_1';
+
+/** Exact keyword lookup; PDF keywords are one space-separated string. */
+export function hasPdfKeyword(keywords: string | undefined, keyword: string) {
+  return (keywords || '').split(/\s+/).includes(keyword);
+}
 export const publicationInk = rgb(0.063, 0.145, 0.20);
 export const publicationGold = rgb(0.73, 0.57, 0.32);
 export const publicationPaper = rgb(0.993, 0.985, 0.961);
@@ -25,7 +38,7 @@ export function publicationCoverHash(article: Article, settings: JournalSettings
     date: article.publication_date || article.issue?.publication_date,
     pages: [article.page_first, article.page_first == null ? article.page_last : article.page_first + bodyPages - 1],
     journal: settings.journal_name, issn: settings.issn_online, license: article.license,
-    site: process.env.NEXT_PUBLIC_SITE_URL || 'https://agmjoural.uz',
+    site: process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL,
   };
   return createHash('sha256').update(JSON.stringify(details)).digest('hex');
 }

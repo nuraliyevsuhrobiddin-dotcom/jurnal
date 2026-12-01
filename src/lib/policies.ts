@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { policyContent } from './policy-content';
 import { policyIds, POLICY_DATE, POLICY_VERSION, type PolicyDocument, type PolicyId } from '@/types/policies';
 import type { JournalSettings, Language } from '@/types/journal';
+import { journalAddress } from './journal-address';
 
 export function isPolicyId(value: string): value is PolicyId {
   return policyIds.some(id => id === value);
@@ -18,7 +19,7 @@ export function getPolicyDocument(id: PolicyId, lang: Language, settings: Journa
     publisher: settings.publisher,
     email: settings.contact_email,
     phone: settings.contact_phone || unpublished,
-    address: settings.address || unpublished,
+    address: journalAddress(settings, lang) || unpublished,
     year: String(settings.established_year),
   };
   const expand = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => replacements[key] ?? unpublished);

@@ -110,7 +110,7 @@ export const dictionaries = {
     contact: {
       subtitle: 'Tahririyat bilan bog‘lanish, savollar yo‘llash va ilmiy hamkorlik takliflari uchun aloqa kanallari.',
       addressTitle: 'Manzil',
-      addressAcademy: 'AGM Scientific Publishing Academy binosi.',
+      addressPending: 'Pochta manzilini tahririyatdan aniqlashtiring.',
       emailTitle: 'Elektron pochta',
       chiefEditor: 'Bosh muharrir',
       editorialOffice: 'Tahririyat',
@@ -239,7 +239,7 @@ export const dictionaries = {
     contact: {
       subtitle: 'Official contact channels for reaching the editorial board, submitting inquiries, and scientific collaboration proposals.',
       addressTitle: 'Address',
-      addressAcademy: 'AGM Scientific Publishing Academy building.',
+      addressPending: 'Please ask the editorial office for the postal address.',
       emailTitle: 'Email',
       chiefEditor: 'Editor-in-Chief',
       editorialOffice: 'Editorial Office',
@@ -368,7 +368,7 @@ export const dictionaries = {
     contact: {
       subtitle: 'Каналы связи с редакцией, отправка вопросов и предложений по научному сотрудничеству.',
       addressTitle: 'Адрес',
-      addressAcademy: 'Здание AGM Scientific Publishing Academy.',
+      addressPending: 'Почтовый адрес уточняйте в редакции.',
       emailTitle: 'Электронная почта',
       chiefEditor: 'Главный редактор',
       editorialOffice: 'Редакция',

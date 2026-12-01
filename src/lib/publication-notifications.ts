@@ -10,6 +10,7 @@ import { generateCertificatePdf } from './pdf/generator';
 import { prepareCurrentPublicationPdf } from './pdf/current-publication';
 import { readArticlePdf } from './pdf/storage';
 import { trackingUrl } from './submission-tracking';
+import { siteBase } from '@/lib/site-url';
 
 export interface PublicationAttachment { article_id: string; certificate_number: string }
 export interface EmailAttachment { filename: string; content: string }
@@ -51,7 +52,7 @@ export async function queueArticleNotifications(previous: Article, article: Arti
     const recipient = z.email().safeParse(author.email).success ? author.email : corresponding?.email;
     if (!recipient) continue; // Certificate remains available in the admin panel.
     const title = articleText(article, article.original_language).title.replace(/[\r\n]/g, ' ');
-    const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://agmjoural.uz').replace(/\/$/, '');
+    const base = siteBase();
     const verification = `${base}/certificate/${encodeURIComponent(cert.certificate_number)}`;
     const greeting = article.original_language === 'uz'
       ? `Hurmatli ${author.full_name}!\n\n“${title}” maqolangiz AGM Journal jurnalida nashr qilindi. Maqola va nashr sertifikati ushbu xatga ilova qilindi.`
@@ -78,7 +79,7 @@ export async function publicationAttachments(publication: PublicationAttachment)
   const bytes = await readArticlePdf(article.id);
   if (!bytes) throw new Error('Maqola PDF fayli topilmadi.');
   const publicationPdf = await prepareCurrentPublicationPdf(article, settings, bytes);
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://agmjoural.uz').replace(/\/$/, '');
+  const base = siteBase();
   const certificate = await generateCertificatePdf(cert, `${base}/certificate/${encodeURIComponent(cert.certificate_number)}`, settings);
   // Stay below provider message limits after base64/MIME expansion.
   if (publicationPdf.length + certificate.length > 17 * 1024 * 1024) throw new Error('Email PDF fayllari 17 MB dan oshdi. Fayl hajmini kamaytiring.');

@@ -1,0 +1,25 @@
+# Audit tuzatishlari — 2026-12-01
+
+Next.js 16.4.6 ga yangilandi. Oldingi 16.4.3 versiyada npm audit 7 ta o‘rta darajali zaiflik ko‘rsatgan edi, jumladan `next/image` orqali SVG tekshiruvini chetlab o‘tish. Yangi versiyani deploy qiling.
+
+Nashr paytida sahifalar band bo‘lsa, maqola sonning keyingi bo‘sh sahifasidan qayta joylanadi. Avval bunda shu saqlashdagi boshqa tahrirlar (DOI, jurnal soni, nashr sanasi, litsenziya, adabiyotlar) yo‘qolar edi. Endi ular yangi sahifalar va PDF bilan birga saqlanadi. Sahifa to‘qnashuvi xato matni bo‘yicha emas, alohida xato turi bo‘yicha aniqlanadi. Allaqachon nashr qilingan maqolaning sahifalari avtomatik ko‘chirilmaydi: muharrir xatoda tavsiya etilgan bo‘sh sahifalarni o‘zi tanlaydi.
+
+Eski maqolalarning PDF’i yuklab olinganda qo‘lyozmadan qayta yaratiladi. Endi bu nusxa Supabase’dagi yopiq `journal-pdfs` bucketida `<maqola-id>/delivery-<kalit>.pdf` nomi bilan saqlanadi. Shu tufayli maqola o‘zgarguncha yoki yangi deploygacha u qayta yaratilmaydi. Bu nusxalar nashr versiyasi hisoblanmaydi va zaxira arxiviga kirmaydi. Joriy kod bilan qo‘lyozmadan yaratilgan va ko‘rinadigan ma’lumotlari o‘zgarmagan PDF esa saqlanganicha beriladi. DOCX yoki PDF ramkasi o‘zgarsa, `src/lib/pdf/publication-design.ts` dagi `PUBLICATION_SOURCE_LAYOUT` raqamini oshiring.
+
+DOCX tekshiruvi arxivdagi har bir fayl hajmini haqiqiy ma’lumot bilan solishtiradi. Hajmi soxta ko‘rsatilgan arxiv (zip-bomba) xotirani to‘ldirmasdan rad etiladi.
+
+Butun saytga `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` va `Strict-Transport-Security` qo‘shildi.
+
+Supabase bazasida `supabase/migrations/018_function_search_path.sql` ni bajaring. U `is_admin_or_editor()` va `set_editorial_board_updated_at()` funksiyalariga bo‘sh `search_path` belgilaydi; Supabase linteri shu ogohlantirishni beradi. Ma’lumotlar o‘zgarmaydi. Yangi baza uchun `FULL_SETUP.sql` ham yangilandi.
+
+Testlarni `npm test` bilan ishga tushiring. Windows’da terminal `c:\...` dan ochilsa, to‘g‘ridan-to‘g‘ri `npx vitest` barcha testlarni bir xil xato bilan yiqitadi. `scripts/vitest.mjs` testlarni loyihaning kanonik `C:\...` yo‘lidan ishga tushiradi.
+
+## Sertifikat, logotiplar va nizomlar
+
+Muallif sertifikati endi faqat ingliz tilida va har doim bitta A4 sahifada (`src/lib/pdf/certificate.ts`). Uzun ism kichraytiriladi, lekin hech qachon qisqartirilmaydi. Juda uzun sarlavha eng kichik o‘lchamda ham sig‘masa qisqartiriladi; to‘liq yozuv QR orqali ochiladigan reyestrda turadi. Sarlavhalar uchun Noto Serif shrifti (`public/fonts`, OFL litsenziyasi) qo‘shildi. `/certificate/<raqam>` sahifasi ham inglizchaga o‘tkazildi.
+
+Bosh sahifa va footer’ga Open Access va CC BY 4.0 belgilari qo‘shildi. DOAJ va boshqa indekslash bazalarining logotipi faqat Admin → Sozlamalar → Indekslash bazalari bo‘limida jurnalning o‘sha bazadagi rasmiy yozuvi havolasi kiritilgandan keyin ko‘rinadi. Havola bazaning o‘z domenida bo‘lishi shart va logotip o‘sha yozuvga olib boradi. Ariza yuborilgan, lekin qabul qilinmagan bazani kiritmang.
+
+Nizomlar 1.4.0 versiyasiga yangilandi. Ichki tekshiruv iboralari ("invented", "o‘ylab topilgan") oddiy rasmiy jumlalarga almashtirildi. Indekslash siyosati yangi tasdiqlangan havolalar tartibini, maxfiylik siyosati esa ORCID cookie’larini, xeshlangan IP cheklovini va email yetkazish xizmatini tavsiflaydi. Inglizcha va ruscha sahifalar uchun manzilni Admin → Sozlamalar’dagi yangi maydonlarga kiriting; aks holda o‘zbekcha manzil ko‘rsatiladi. Kontakt sahifasidagi uydirma zaxira manzil olib tashlandi.
+
+`seed.sql`, `FULL_SETUP.sql` va mahalliy standart ma’lumotlardan namunaviy tahrir hay’ati olib tashlandi. Unda haqiqiy akademik va uydirma ORCID/email’lar bor edi. Jonli saytdagi tahrir hay’ati alohida tekshirilishi kerak: ro‘yxatda faqat yozma rozilik bergan haqiqiy a’zolar qolsin.

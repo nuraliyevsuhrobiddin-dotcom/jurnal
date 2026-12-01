@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { JournalSettings } from '@/types/journal';
 import { Settings, Save, CheckCircle2 } from 'lucide-react';
+import { indexingDatabases, indexingRecordError } from '@/lib/indexing';
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<JournalSettings | null>(null);
@@ -164,6 +165,21 @@ export default function AdminSettingsPage() {
             />
           </div>
 
+          {([['address_en', 'Manzil — inglizcha sahifalar uchun', '10 Shahrisabz Street, Shahrisabz, Kashkadarya Region, 181302, Uzbekistan'], ['address_ru', 'Manzil — ruscha sahifalar uchun', 'Узбекистан, Кашкадарьинская область, г. Шахрисабз, ул. Шахрисабз, д. 10, 181302']] as const).map(([field, label, example]) => (
+            <div key={field}>
+              <label htmlFor={`settings-${field}`} className="block text-xs font-bold text-slate-700 mb-1">{label}</label>
+              <input
+                id={`settings-${field}`}
+                type="text"
+                placeholder={example}
+                value={settings[field] || ''}
+                onChange={e => setSettings({ ...settings, [field]: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-navy-900"
+              />
+            </div>
+          ))}
+          <p className="sm:col-span-2 -mt-2 text-xs text-slate-500">Bo‘sh qolsa, inglizcha va ruscha sahifalarda asosiy (o‘zbekcha) manzil ko‘rsatiladi.</p>
+
           <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Ro‘yxatdan o‘tgan DOI prefiksi (ixtiyoriy)
@@ -176,6 +192,40 @@ export default function AdminSettingsPage() {
             />
           </div>
         </div>
+
+        <fieldset className="pt-4 border-t space-y-3">
+          <legend className="text-sm font-bold text-navy-900">Indekslash bazalari</legend>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Baza logotipi saytda faqat jurnalning shu bazadagi rasmiy yozuvi havolasi kiritilganda ko‘rinadi va o‘sha yozuvga olib boradi.
+            Ariza yuborilgan, lekin qabul qilinmagan bazani kiritmang: logotipni qabulsiz ishlatish o‘quvchilarni chalg‘itadi va baza qoidalarini buzadi.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {indexingDatabases.map(database => {
+              const url = settings.indexing?.find(record => record.id === database.id)?.url || '';
+              const problem = url.trim() ? indexingRecordError(database.id, url.trim()) : null;
+              return (
+                <div key={database.id}>
+                  <label htmlFor={`indexing-${database.id}`} className="block text-xs font-bold text-slate-700 mb-1">{database.name}</label>
+                  <input
+                    id={`indexing-${database.id}`}
+                    type="url"
+                    inputMode="url"
+                    placeholder={database.example}
+                    value={url}
+                    aria-invalid={Boolean(problem)}
+                    aria-describedby={problem ? `indexing-${database.id}-error` : undefined}
+                    onChange={e => {
+                      const others = (settings.indexing || []).filter(record => record.id !== database.id);
+                      setSettings({ ...settings, indexing: e.target.value.trim() ? [...others, { id: database.id, url: e.target.value }] : others });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy-900"
+                  />
+                  {problem && <p id={`indexing-${database.id}-error`} className="mt-1 text-xs text-red-700">{problem}</p>}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
 
         <div className="flex justify-end pt-4 border-t">
           <button

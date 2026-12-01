@@ -59,3 +59,37 @@ export async function readArticlePdf(id: string): Promise<Uint8Array | null> {
     throw cause;
   }
 }
+
+// Delivery copies: PDFs rebuilt on download for older publications, kept so
+// every server instance does not typeset the same article again. They are
+// derived data, never a version of record, and are left out of backups.
+const deliveryPattern = /(?:^|\/)delivery-[a-f0-9]{64}\.pdf$/;
+export const isDeliveryPdfPath = (name: string) => deliveryPattern.test(name);
+function deliveryName(id: string, key: string) {
+  filename(id);
+  if (!/^[a-f0-9]{64}$/.test(key)) throw new Error('Invalid delivery cache key');
+  return `${id}/delivery-${key}.pdf`;
+}
+
+/** Hosted storage only; the local single-process fallback keeps its memory cache. */
+export async function readDeliveryPdf(id: string, key: string): Promise<Uint8Array | null> {
+  const name = deliveryName(id, key);
+  const client = createServerClient();
+  if (!client) return null;
+  const { data, error } = await client.storage.from('journal-pdfs').download(name);
+  return error || !data ? null : new Uint8Array(await data.arrayBuffer());
+}
+
+/** Store the current delivery copy and drop the article's outdated ones. */
+export async function saveDeliveryPdf(id: string, key: string, bytes: Uint8Array) {
+  const name = deliveryName(id, key);
+  const client = createServerClient();
+  if (!client) return;
+  const bucket = client.storage.from('journal-pdfs');
+  const { error } = await bucket.upload(name, bytes, { contentType: 'application/pdf', upsert: true });
+  if (error) throw new Error(error.message);
+  const { data: entries, error: listError } = await bucket.list(id, { limit: 100, search: 'delivery-' });
+  if (listError || !entries) return;
+  const outdated = entries.map(entry => `${id}/${entry.name}`).filter(object => object !== name && isDeliveryPdfPath(object));
+  if (outdated.length) await bucket.remove(outdated);
+}

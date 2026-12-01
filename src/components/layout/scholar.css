@@ -76,3 +76,9 @@
   .scholar-footer-bottom{flex-wrap:wrap}
   .scholar-footer-bottom>div{gap:20px}
 }
+/* Open access, licence and confirmed indexing marks */
+.scholar-footer-marks{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;padding:16px 0;border-top:1px solid #cddbd4}
+.scholar-footer-marks a{display:flex;align-items:center;gap:8px;min-height:44px;color:#173e46;font-size:13px;font-weight:700}
+.scholar-footer-marks img{display:block;height:28px;width:auto}.scholar-footer-oa img{height:26px}
+.scholar-footer-marks a:focus-visible{outline:2px solid #175f5b;outline-offset:3px}
+.scholar-footer-indexed{margin-left:8px;padding-left:22px;border-left:1px solid #cddbd4;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#536975}@media(max-width:540px){.scholar-footer-indexed{flex-basis:100%;margin:0;padding:0;border:0}}

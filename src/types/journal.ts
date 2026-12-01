@@ -165,7 +165,12 @@ export interface JournalSettings {
   contact_email: string;
   contact_phone?: string;
   address?: string;
+  /** Optional English and Russian forms of `address` for pages in those languages. */
+  address_en?: string;
+  address_ru?: string;
   doi_prefix?: string;
+  /** Journal records in selective databases; see src/lib/indexing.ts. */
+  indexing?: { id: string; url: string }[];
 }
 
 export interface AuditLog {

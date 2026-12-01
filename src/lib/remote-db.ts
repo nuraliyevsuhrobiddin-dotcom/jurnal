@@ -45,6 +45,8 @@ export async function remoteSave(table: string, value: object): Promise<boolean>
 }
 
 export class ArticleConflictError extends Error {}
+/** The database page-range exclusion constraint rejected the save (SQLSTATE 23P01). */
+export class ArticlePageConflictError extends ArticleConflictError {}
 
 export async function remoteSaveArticle(article: Article): Promise<Article | false> {
   const client = createServerClient();
@@ -54,7 +56,7 @@ export async function remoteSaveArticle(article: Article): Promise<Article | fal
   void _issue;
   const { data, error } = await client.rpc('save_journal_article', { article_data: { ...record, subject_id: resolveSubjectId(article) }, author_data: authors });
   if (error) {
-    if (error.code === '23P01') throw new ArticleConflictError('Bu sahifalar boshqa nashrga ajratilgan. Bo‘sh sahifa diapazonini tanlang.');
+    if (error.code === '23P01') throw new ArticlePageConflictError('Bu sahifalar boshqa nashrga ajratilgan. Bo‘sh sahifa diapazonini tanlang.');
     if (error.code === '40001') throw new ArticleConflictError('Maqola boshqa muharrir tomonidan yangilangan. Sahifani yangilang va qayta saqlang.');
     throw new Error(error.message);
   }

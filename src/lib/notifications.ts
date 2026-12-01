@@ -5,6 +5,7 @@ import { createServerClient } from './supabase/server';
 import type { PublicationAttachment } from './publication-notifications';
 import { gmailAccessToken, gmailMessage } from './gmail';
 import { z } from 'zod';
+import { siteBase } from '@/lib/site-url';
 
 export interface Notification {
   id: string; recipient: string; subject: string; body: string;
@@ -146,7 +147,7 @@ async function alertEmailFailure(notification: Notification, status: string) {
     const { getJournalSettings } = await import('./db');
     const recipient = (await getJournalSettings()).contact_email;
     if (!z.email().safeParse(recipient).success) return;
-    const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://agmjoural.uz').replace(/\/$/, '');
+    const base = siteBase();
     await queueNotificationOnce(`mail-failure:${notification.id}`, {
       recipient, kind: 'admin_alert', subject: 'AGM Journal — Email yuborishda xato',
       body: `Email yuborish yakunlanmadi.\nXabar ID: ${notification.id}\nHolat: ${status}\n\n${base}/admin/notifications\n\nNoaniq natijali xatni qayta yuborishdan oldin Gmail Sent papkasini tekshiring.`,

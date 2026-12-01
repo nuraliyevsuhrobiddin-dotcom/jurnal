@@ -5,6 +5,7 @@ import { Language } from '@/types/journal';
 import { getDictionary } from '@/lib/i18n/dictionaries';
 import { getJournalSettings } from '@/lib/db';
 import { Mail, Phone, MapPin, MessageSquare } from 'lucide-react';
+import { journalAddress } from '@/lib/journal-address';
 
 export default async function ContactPage({
   params,
@@ -39,8 +40,8 @@ export default async function ContactPage({
               <span>{dict.contact.addressTitle}</span>
             </div>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              {settings.address || 'Toshkent shahri, Mirobod tumani, Nukus ko‘chasi 45-uy.'}<br />
-              {dict.contact.addressAcademy}
+              {journalAddress(settings, currentLang) || dict.contact.addressPending}<br />
+              {settings.publisher}
             </p>
           </div>
 

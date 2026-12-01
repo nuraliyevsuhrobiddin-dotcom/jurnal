@@ -185,71 +185,9 @@ WHERE NOT EXISTS (
 );
 
 -- 5. Editorial Board
-INSERT INTO public.editorial_board (
-    full_name, academic_title, academic_degree, affiliation, country, email, orcid, role, order_index
-)
-SELECT seed.*
-FROM (VALUES
-(
-    'Akademik Shavkat Ayupov',
-    'Bosh muharrir',
-    'Fizika-matematika fanlari doktori, professor, O''zR FA akademigi',
-    'O''zbekiston Respublikasi Fanlar akademiyasi V.I.Romanovskiy nomidagi Matematika instituti',
-    'O''zbekiston',
-    'editor@agmjoural.uz',
-    '0000-0002-3341-9921',
-    'editor_in_chief',
-    1
-),
-(
-    'Prof. Dr. Michael Henderson',
-    'Bosh muharrir o''rinbosari',
-    'PhD, Computer Science & Systems Modeling',
-    'Technical University of Munich (TUM)',
-    'Germaniya',
-    'm.henderson@tum.de',
-    '0000-0001-7890-1234',
-    'deputy_editor',
-    2
-),
-(
-    'Prof. Dilshod Tojiyev',
-    'Tahririyat hay''ati a''zosi',
-    'Texnika fanlari doktori, professor',
-    'Muhammad al-Xorazmiy nomidagi Toshkent axborot texnologiyalari universiteti',
-    'O''zbekiston',
-    'd.tojiyev@tuit.uz',
-    '0000-0002-6543-2109',
-    'editorial_board_member',
-    3
-),
-(
-    'Dr. Elena Petrova',
-    'Tahririyat hay''ati a''zosi',
-    'DSc, Applied Mathematics & Data Analytics',
-    'Lomonosov Moscow State University',
-    'Rossiya',
-    'elena.petrova@msu.ru',
-    '0000-0003-1122-3344',
-    'editorial_board_member',
-    4
-),
-(
-    'Dr. Sardor Mirzayev',
-    'Mas''ul kotib',
-    'PhD in Information Security',
-    'AGM Journal tahririyati',
-    'O''zbekiston',
-    'secretary@agmjoural.uz',
-    '0000-0002-9876-5432',
-    'managing_editor',
-    5
-)) AS seed(full_name, academic_title, academic_degree, affiliation, country, email, orcid, role, order_index)
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM public.editorial_board existing
-    WHERE existing.email = seed.email
-);
+-- No members are seeded. A journal lists only real people who have agreed in
+-- writing to serve; add them in Admin → Editorial board with their own ORCID iD
+-- and institutional email.
 
 -- 6. Certificates
 INSERT INTO public.certificates (

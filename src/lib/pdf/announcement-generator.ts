@@ -4,6 +4,7 @@ import { wrapPolicyText } from './policy-generator';
 import { generateQrPngBuffer } from './qr';
 import { getCallForPapers } from '@/lib/call-for-papers';
 import type { JournalSettings, Language } from '@/types/journal';
+import { siteBase } from '@/lib/site-url';
 
 export async function generateAnnouncementPdf(settings: JournalSettings, lang: Language) {
   const doc = await PDFDocument.create();
@@ -12,7 +13,7 @@ export async function generateAnnouncementPdf(settings: JournalSettings, lang: L
   const W = 595.28, H = 841.89, M = 46;
   const navy = rgb(0.063, 0.169, 0.247), teal = rgb(0.06, 0.38, 0.39), muted = rgb(0.35, 0.40, 0.44);
   let page = doc.addPage([W, H]), y = H - 145;
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://agmjoural.uz').replace(/\/$/, '');
+  const site = siteBase();
   const submit = `${site}/${lang}/submit`;
   function header() {
     page.drawLine({ start: { x: M, y: H - 88 }, end: { x: W - M, y: H - 88 }, thickness: 1.4, color: teal });

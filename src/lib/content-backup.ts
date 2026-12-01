@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServerClient } from './supabase/server';
+import { isDeliveryPdfPath } from './pdf/storage';
 
 export const backupTables = ['journal_settings','issues','articles','article_authors','article_files','editorial_board','certificates','audit_logs','contact_messages','integration_jobs','editorial_messages','staff_accounts','staff_security','review_assignments','collection_releases','article_versions'] as const;
 const buckets = ['journal-pdfs','journal-manuscripts','journal-covers'];
@@ -77,6 +78,8 @@ export async function runContentBackup() {
         const name = prefix ? `${prefix}/${entry.name}` : entry.name;
         if (!safeBackupPath(name) || name.split('/').length > 12) throw new Error('Invalid storage path');
         if (!entry.id) { await list(bucket, name); continue; }
+        // Delivery copies are rebuilt from manuscripts on demand.
+        if (bucket === 'journal-pdfs' && isDeliveryPdfPath(name)) continue;
         if (objects.length >= 1400 || total + Number(entry.metadata?.size || 0) > maxBytes) throw new Error('Storage exceeds online backup limit');
         const { data: file, error: fileError } = await db!.storage.from(bucket).download(name);
         if (fileError || !file) throw new Error('Storage object missing during snapshot. Retry when editing is complete.');

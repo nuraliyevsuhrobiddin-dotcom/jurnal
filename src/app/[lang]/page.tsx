@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { ArrowUpRight, Search, ArrowRight, BookOpen } from 'lucide-react';
 import { Language } from '@/types/journal';
 import { getDictionary } from '@/lib/i18n/dictionaries';
-import { getCatalogArticles, getCurrentIssue } from '@/lib/db';
+import { getCatalogArticles, getCurrentIssue, getJournalSettings } from '@/lib/db';
+import { confirmedIndexing } from '@/lib/indexing';
 import { ArticleCard } from '@/components/article/ArticleCard';
 import './catalog.css';
 import { subjectCollections, subjectLabel } from '@/lib/subjects';
@@ -58,7 +59,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   const currentLang = (['uz', 'en', 'ru'].includes(lang) ? lang : 'uz') as Language;
   const t = copy[currentLang];
   const dict = getDictionary(currentLang);
-  const [articles, issue] = await Promise.all([getCatalogArticles({ limit: 4 }), getCurrentIssue()]);
+  const [articles, issue, settings] = await Promise.all([getCatalogArticles({ limit: 4 }), getCurrentIssue(), getJournalSettings()]);
 
   return <div className="research-catalog">
     <section className="catalog-intro"><div className="journal-container catalog-intro-grid">
@@ -124,7 +125,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
         )}
       </div>
     </section>
-    <IntegrationLogos lang={currentLang} />
+    <IntegrationLogos lang={currentLang} indexing={confirmedIndexing(settings)} />
     <section className="journal-container catalog-author">
       <h2>{t.author}</h2>
       {[['guidelines', t.guidelines], ['peer-review', t.review], ['policies', t.policies]].map(([path, label]) => (

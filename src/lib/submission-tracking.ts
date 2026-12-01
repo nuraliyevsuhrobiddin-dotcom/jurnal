@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Article } from '@/types/journal';
+import { siteBase } from '@/lib/site-url';
 
 function secret() {
   const value = process.env.TRACKING_SECRET || process.env.ADMIN_PASSWORD;
@@ -10,7 +11,7 @@ export function trackingUrl(articleId: string, now = Date.now()) {
   const expires = Math.floor(now / 86400000) * 86400 + 180 * 86400;
   const payload = `${articleId}.${expires}`;
   const signature = createHmac('sha256', secret()).update(`tracking:${payload}`).digest('base64url');
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://agmjoural.uz').replace(/\/$/, '');
+  const base = siteBase();
   return `${base}/track/${payload}.${signature}`;
 }
 export function readTrackingToken(token: string, now = Date.now()): string | null {
