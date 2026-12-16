@@ -1,0 +1,58 @@
+{
+  "issue": {
+    "file": "Blue Marble Eastern Hemisphere.jpg",
+    "author": "NASA images by Reto Stöckli, based on data from NASA and NOAA",
+    "credit": "Earth Observatory: Twin Blue Marbles",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Blue_Marble_Eastern_Hemisphere.jpg"
+  },
+  "natural-sciences": {
+    "file": "Pillars of creation 2014 HST WFC3-UVIS full-res denoised.jpg",
+    "author": "NASA, ESA, and the Hubble Heritage Team (STScI/AURA)",
+    "credit": "http://hubblesite.org/image/3471/news_release/2015-01",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Pillars_of_creation_2014_HST_WFC3-UVIS_full-res_denoised.jpg"
+  },
+  "engineering-technology": {
+    "file": "Power County Wind Farm 002.jpg",
+    "author": "ENERGY.GOV",
+    "credit": "Flickr",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Power_County_Wind_Farm_002.jpg"
+  },
+  "medicine-life-sciences": {
+    "file": "HeLa-II.jpg",
+    "author": "National Institutes of Health (NIH)",
+    "credit": "National Institutes of Health (NIH)",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:HeLa-II.jpg"
+  },
+  "economics-business": {
+    "file": "Downtown Dallas at dusk.jpg",
+    "author": "Carol M. Highsmith",
+    "credit": "This image is available from the United States Library of Congress's Prints and Photographs division under the digital ID highsm.28644.This tag does not indicat",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Downtown_Dallas_at_dusk.jpg"
+  },
+  "social-sciences": {
+    "file": "Concourse clock at Grand Central.jpg",
+    "author": "Carol M. Highsmith",
+    "credit": "Library of Congress Catalog: http://lccn.loc.gov/2011634940 Image download: https://cdn.loc.gov/master/pnp/highsm/16700/16747a.tif Original url: http://hdl.loc.",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Concourse_clock_at_Grand_Central.jpg"
+  },
+  "education-humanities": {
+    "file": "LOC Main Reading Room Highsmith.jpg",
+    "author": "Carol M. Highsmith",
+    "credit": "This image is available from the United States Library of Congress's Prints and Photographs division under the digital ID highsm.11604.This tag does not indicat",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:LOC_Main_Reading_Room_Highsmith.jpg"
+  },
+  "multidisciplinary": {
+    "file": "Black Marble - Asia and Australia (8246893143).jpg",
+    "author": "NASA Goddard Space Flight Center from Greenbelt, MD, USA",
+    "credit": "Black Marble - Asia and Australia",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Black_Marble_-_Asia_and_Australia_(8246893143).jpg"
+  }
+}

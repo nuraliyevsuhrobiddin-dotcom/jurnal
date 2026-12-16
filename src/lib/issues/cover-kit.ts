@@ -14,69 +14,55 @@ export const GOLD = '#c9a45c';
 const PAPER = '#f7f3ea', INK = '#14263a', SEPIA = '#6a5a3a', LABEL = '#8a6a2c', RULE = '#d8cdb6';
 
 export interface CoverArticle { title: string; authors: string[] }
-export interface CoverTheme { band: string; art: string[] }
+export interface CoverTheme { band: string }
 
 const copy: Record<Language, {
   eyebrow: string; tagline: string; edition: (volume: number, issue: number) => string;
   inIssue: string; inCollection: string; collection: string; more: (count: number) => string;
-  fields: string; scope: string; open: string; access: string;
+  fields: string; scope: string; open: string; access: string; photo: string;
 }> = {
   uz: {
     eyebrow: 'XALQARO KO‘P TARMOQLI ILMIY JURNAL', tagline: 'Ilmiy tadqiqotlar · Tahlil · Kashfiyotlar',
     edition: (v, n) => `JILD ${v} · SON ${n}`, inIssue: 'USHBU SONDA', inCollection: 'USHBU TO‘PLAMDA', collection: 'MAVZULI TO‘PLAM',
-    more: count => `va yana ${count} ta maqola`, fields: 'FAN YO‘NALISHLARI', scope: 'YO‘NALISH DOIRASI', open: 'Maqolalar qabul qilinmoqda', access: 'OCHIQ KIRISH · CC BY 4.0',
+    more: count => `va yana ${count} ta maqola`, fields: 'FAN YO‘NALISHLARI', scope: 'YO‘NALISH DOIRASI', open: 'Maqolalar qabul qilinmoqda', access: 'OCHIQ KIRISH · CC BY 4.0', photo: 'Surat',
   },
   en: {
     eyebrow: 'INTERNATIONAL MULTIDISCIPLINARY SCIENTIFIC JOURNAL', tagline: 'Research · Analysis · Discovery',
     edition: (v, n) => `VOLUME ${v} · ISSUE ${n}`, inIssue: 'IN THIS ISSUE', inCollection: 'IN THIS COLLECTION', collection: 'SUBJECT COLLECTION',
-    more: count => `and ${count} more article${count === 1 ? '' : 's'}`, fields: 'RESEARCH FIELDS', scope: 'SCOPE', open: 'Submissions are open', access: 'OPEN ACCESS · CC BY 4.0',
+    more: count => `and ${count} more article${count === 1 ? '' : 's'}`, fields: 'RESEARCH FIELDS', scope: 'SCOPE', open: 'Submissions are open', access: 'OPEN ACCESS · CC BY 4.0', photo: 'Image',
   },
   ru: {
     eyebrow: 'МЕЖДУНАРОДНЫЙ МЕЖДИСЦИПЛИНАРНЫЙ НАУЧНЫЙ ЖУРНАЛ', tagline: 'Исследования · Анализ · Открытия',
     edition: (v, n) => `ТОМ ${v} · ВЫПУСК ${n}`, inIssue: 'В ЭТОМ ВЫПУСКЕ', inCollection: 'В ЭТОЙ КОЛЛЕКЦИИ', collection: 'ТЕМАТИЧЕСКАЯ КОЛЛЕКЦИЯ',
-    more: count => `и ещё статей: ${count}`, fields: 'НАУЧНЫЕ НАПРАВЛЕНИЯ', scope: 'ТЕМАТИКА', open: 'Приём статей открыт', access: 'ОТКРЫТЫЙ ДОСТУП · CC BY 4.0',
+    more: count => `и ещё статей: ${count}`, fields: 'НАУЧНЫЕ НАПРАВЛЕНИЯ', scope: 'ТЕМАТИКА', open: 'Приём статей открыт', access: 'ОТКРЫТЫЙ ДОСТУП · CC BY 4.0', photo: 'Фото',
   },
 };
 export const coverCopy = (lang: Language) => copy[lang] || copy.uz;
 
-/** Small deterministic generator, so the same issue always gets the same artwork. */
-function rng(seed: number) {
-  let state = (seed >>> 0) || 1;
-  return () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
-}
-export function seedOf(value: string) {
-  let hash = 2166136261;
-  for (const char of value) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
-  return hash >>> 0;
-}
-const r1 = (value: number) => Math.round(value * 10) / 10;
-
 /**
- * Generative flow-field artwork: short strokes following a smooth vector field,
- * coloured across the panel. Every seed gives a different but stable picture.
+ * Public-domain cover photographs in public/images/covers (sources, authors and
+ * licences in credits.json). Each name maps to the short credit printed under it.
  */
-export function flowArt(x0: number, y0: number, w: number, h: number, seed: number, colours: string[], count = 1100, steps = 80) {
-  const random = rng(seed);
-  const f = [0.004 + random() * 0.002, 0.0035 + random() * 0.002, 0.002 + random() * 0.0012];
-  const p = [random() * 6.28, random() * 6.28, random() * 6.28];
-  const angle = (x: number, y: number) => (Math.sin(x * f[0] + p[0]) + Math.sin(y * f[1] + p[1]) + Math.sin((x + y) * f[2] + p[2])) * 1.35;
-  const thin = colours.map(() => ''), bold = colours.map(() => '');
-  for (let i = 0; i < count; i++) {
-    let x = x0 + random() * w, y = y0 + random() * h;
-    const t = Math.min(0.999, Math.max(0, ((x - x0) / w) * 0.55 + ((y - y0) / h) * 0.45 + (random() - 0.5) * 0.3));
-    const bucket = Math.floor(t * colours.length);
-    let d = `M${r1(x)} ${r1(y)}`;
-    const length = steps * (0.5 + random());
-    for (let s = 0; s < length; s++) {
-      const a = angle(x, y);
-      x += Math.cos(a) * 4; y += Math.sin(a) * 4;
-      if (x < x0 || x > x0 + w || y < y0 || y > y0 + h) break;
-      d += `L${r1(x)} ${r1(y)}`;
-    }
-    if (i % 23 === 0) bold[bucket] += d; else thin[bucket] += d;
+const photoCredits: Record<string, string> = {
+  issue: 'NASA',
+  'natural-sciences': 'NASA, ESA, Hubble Heritage Team',
+  'engineering-technology': 'U.S. Department of Energy',
+  'medicine-life-sciences': 'National Institutes of Health',
+  'economics-business': 'Carol M. Highsmith, Library of Congress',
+  'social-sciences': 'Carol M. Highsmith, Library of Congress',
+  'education-humanities': 'Carol M. Highsmith, Library of Congress',
+  multidisciplinary: 'NASA Goddard Space Flight Center',
+};
+export const coverPhotos = Object.keys(photoCredits);
+
+const photoData = new Map<string, string>();
+function photoUri(name: string) {
+  let uri = photoData.get(name);
+  if (!uri) {
+    uri = `data:image/jpeg;base64,${readFileSync(path.join(process.cwd(), 'public/images/covers', `${name}.jpg`)).toString('base64')}`;
+    photoData.set(name, uri);
   }
-  return `<clipPath id="art"><rect x="${x0}" y="${y0}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#art)" fill="none" stroke-linecap="round">${
-    colours.map((colour, i) => `<path d="${thin[i]}" stroke="${colour}" stroke-opacity="0.5" stroke-width="1.15"/><path d="${bold[i]}" stroke="${colour}" stroke-opacity="0.9" stroke-width="2.4"/>`).join('')}</g>`;
+  return uri;
 }
 
 export function paper(title: string) {
@@ -109,10 +95,14 @@ export function masthead(settings: Pick<JournalSettings, 'journal_name'>, lang: 
 /** Where the artwork ends: lower when there are no articles to list beneath it. */
 export const artBottom = (hasArticles: boolean) => (hasArticles ? 1050 : 1250);
 
-/** The artwork panel; an optional caption strip names a subject collection. */
-export function artPanel(theme: CoverTheme, seed: number, caption?: { label: string; title: string }, bottom = 1050) {
+/** The photograph panel with its credit; an optional caption strip names a subject collection. */
+export function artPanel(theme: CoverTheme, photo: string, lang: Language, caption?: { label: string; title: string }, bottom = 1050) {
   const height = bottom - 410;
-  let out = `<rect x="90" y="410" width="1020" height="${height}" fill="${theme.band}"/>${flowArt(90, 410, 1020, height, seed, theme.art, Math.round(1100 * height / 640))}`;
+  const name = photoCredits[photo] ? photo : 'issue';
+  let out = `<rect x="90" y="410" width="1020" height="${height}" fill="${theme.band}"/>`;
+  out += `<clipPath id="photo"><rect x="90" y="410" width="1020" height="${height}"/></clipPath>`;
+  out += `<image href="${photoUri(name)}" x="90" y="410" width="1020" height="${height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#photo)"/>`;
+  out += text(`${coverCopy(lang).photo}: ${photoCredits[name]}`, 1110, bottom + 26, { font: 'sans', size: 15 }, SEPIA, 'end');
   if (caption) {
     out += `<rect x="90" y="${bottom - 125}" width="1020" height="125" fill="${theme.band}" fill-opacity="0.86"/>`;
     out += text(caption.label, 122, bottom - 80, { font: 'sansBold', size: 17, tracking: 6 }, GOLD);
@@ -169,21 +159,14 @@ export function articleList(label: string, articles: CoverArticle[], lang: Langu
   return out;
 }
 
-let sealUri = '';
-function seal() {
-  if (!sealUri) sealUri = `data:image/png;base64,${readFileSync(path.join(process.cwd(), 'public/images/agm-journal-seal-240.png')).toString('base64')}`;
-  return sealUri;
-}
-
-/** Seal, publisher and address on the left; access licence and a real ISSN on the right. */
+/** Publisher and address on the left; access licence and a real ISSN on the right. */
 export function footer(settings: Pick<JournalSettings, 'journal_name' | 'publisher' | 'issn_online' | 'issn_print'>, lang: Language, band: string) {
   const publisher = (settings.publisher || settings.journal_name).slice(0, 90);
   const host = siteHost();
   const issn = settings.issn_online ? `ISSN ${settings.issn_online} (Online)` : settings.issn_print ? `ISSN ${settings.issn_print}` : '';
   let out = `<path d="M90 1546H1110" stroke="${band}" stroke-width="2"/>`;
-  out += `<image href="${seal()}" x="90" y="1562" width="96" height="96"/>`;
-  out += text(publisher, 206, 1600, { font: 'sansBold', size: fitSize(publisher, { font: 'sansBold', size: 24 }, 560) }, INK);
-  if (host) out += text(host, 206, 1636, { font: 'sans', size: 20, tracking: 2 }, SEPIA);
+  out += text(publisher, 90, 1600, { font: 'sansBold', size: fitSize(publisher, { font: 'sansBold', size: 24 }, 660) }, INK);
+  if (host) out += text(host, 90, 1636, { font: 'sans', size: 20, tracking: 2 }, SEPIA);
   out += text(coverCopy(lang).access, 1110, 1600, { font: 'sansBold', size: 17, tracking: 4 }, LABEL, 'end');
   if (issn) out += text(issn, 1110, 1636, { font: 'sans', size: 18 }, SEPIA, 'end');
   return out;

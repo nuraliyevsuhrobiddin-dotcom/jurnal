@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
     }))];
   },
   outputFileTracingIncludes: {
-    '/api/**': ['./public/fonts/*.ttf', './public/images/issues/*.png', './public/images/agm-journal-seal.png', './public/images/agm-journal-seal-240.png', './public/brands/*'],
+    '/api/**': ['./public/fonts/*.ttf', './public/images/issues/*.png', './public/images/agm-journal-seal.png', './public/images/covers/*', './public/brands/*'],
     '/*/article/*/fulltext.pdf': ['./public/fonts/*.ttf', './public/images/agm-journal-seal.png'],
   },
   turbopack: {
