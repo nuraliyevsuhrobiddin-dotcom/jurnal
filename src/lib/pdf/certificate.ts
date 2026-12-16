@@ -128,7 +128,7 @@ function drawRosette(page: PDFPage, cx: number, cy: number) {
     let d = '';
     for (let step = 0; step <= 720; step++) {
       const t = (step / 720) * 2 * Math.PI;
-      const r = 49 + 3 * Math.sin(24 * t + (ring * 2 * Math.PI) / 3);
+      const r = 46 + 2.5 * Math.sin(24 * t + (ring * 2 * Math.PI) / 3);
       d += `${step ? 'L' : 'M'}${(cx + r * Math.cos(t)).toFixed(2)} ${(H - cy - r * Math.sin(t)).toFixed(2)}`;
     }
     page.drawSvgPath(`${d}Z`, { x: 0, y: H, borderColor: goldSoft, borderWidth: 0.45 });
@@ -209,19 +209,49 @@ async function serviceMarks(doc: PDFDocument) {
   }));
 }
 
+const hex = (value: string) => rgb(parseInt(value.slice(1, 3), 16) / 255, parseInt(value.slice(3, 5), 16) / 255, parseInt(value.slice(5, 7), 16) / 255);
+
+// Each mark is drawn as on the website: same colours, one visual height, a
+// common centre line, and equal gaps between marks rather than equal slots.
+const ROW_Y = 60.5, MARK = 12, LABEL = 7.4, GAP = 15;
+const scholarColours = ['#4285F4', '#EA4335', '#FBBC05', '#4285F4', '#34A853', '#EA4335'];
+
 function drawServices(page: PDFPage, marks: PDFImage[], fonts: Fonts) {
-  const left = 300, right = W - 300, slot = (right - left) / certificateServices.length;
-  page.drawLine({ start: { x: 220, y: 72 }, end: { x: W - 220, y: 72 }, thickness: 0.4, color: goldSoft });
-  certificateServices.forEach((service, index) => {
-    const mark = marks[index], center = left + slot * index + slot / 2;
-    const label = service.name === 'Google Scholar' || service.name === 'ORCID' ? service.name : '';
-    const size = mark.scaleToFit(label ? 11 : 54, 11);
-    const width = size.width + (label ? fonts.sansBold.widthOfTextAtSize(label, 6.8) + 4 : 0);
-    const x = center - width / 2;
-    page.drawImage(mark, { x, y: 55 + (11 - size.height) / 2, ...size });
-    if (label) page.drawText(label, { x: x + size.width + 4, y: 57.4, size: 6.8, font: fonts.sansBold, color: navy });
+  const baseline = ROW_Y - LABEL * 0.36;
+  const label = (value: string, font: PDFFont) => font.widthOfTextAtSize(value, LABEL);
+  const pieces = certificateServices.map((service, index) => {
+    const mark = marks[index];
+    const icon = (height: number) => mark.scaleToFit(height * 6, height);
+    if (service.name === 'Google Scholar') {
+      const size = icon(MARK), width = size.width + 3 + label('Google', fonts.sansBold) + label(' Scholar', fonts.sans);
+      return { width, draw: (x: number) => {
+        page.drawImage(mark, { x, y: ROW_Y - size.height / 2, ...size });
+        let cursor = x + size.width + 3;
+        [...'Google'].forEach((char, i) => {
+          page.drawText(char, { x: cursor, y: baseline, size: LABEL, font: fonts.sansBold, color: hex(scholarColours[i]) });
+          cursor += label(char, fonts.sansBold);
+        });
+        page.drawText(' Scholar', { x: cursor, y: baseline, size: LABEL, font: fonts.sans, color: hex('#5f6368') });
+      } };
+    }
+    if (service.name === 'ORCID' || service.name === 'Open Access') {
+      const text = service.name === 'ORCID' ? 'ORCID' : 'Open Access';
+      const colour = service.name === 'ORCID' ? '#486923' : '#c25f00';
+      const size = icon(MARK), width = size.width + 3 + label(text, fonts.sansBold);
+      return { width, draw: (x: number) => {
+        page.drawImage(mark, { x, y: ROW_Y - size.height / 2, ...size });
+        page.drawText(text, { x: x + size.width + 3, y: baseline, size: LABEL, font: fonts.sansBold, color: hex(colour) });
+      } };
+    }
+    // Crossref's wordmark sits low in its artwork, so it is drawn slightly taller.
+    const size = icon(service.name === 'Crossref' ? 13 : 11);
+    return { width: size.width, draw: (x: number) => page.drawImage(mark, { x, y: ROW_Y - size.height / 2, ...size }) };
   });
-  centered(page, certificateServicesNote, 46, 5.6, fonts.sans, muted);
+  const total = pieces.reduce((sum, piece) => sum + piece.width, 0) + GAP * (pieces.length - 1);
+  let x = (W - total) / 2;
+  for (const piece of pieces) { piece.draw(x); x += piece.width + GAP; }
+  page.drawLine({ start: { x: (W - total) / 2 - 24, y: 72.5 }, end: { x: (W + total) / 2 + 24, y: 72.5 }, thickness: 0.4, color: goldSoft });
+  centered(page, certificateServicesNote, 45, 5.6, fonts.sans, muted);
 }
 
 export async function generateCertificatePdf(cert: Certificate, verificationUrl: string, settings?: JournalSettings): Promise<Uint8Array> {

@@ -82,3 +82,8 @@
 .scholar-footer-marks img{display:block;height:28px;width:auto}.scholar-footer-oa img{height:26px}
 .scholar-footer-marks a:focus-visible{outline:2px solid #175f5b;outline-offset:3px}
 .scholar-footer-indexed{margin-left:8px;padding-left:22px;border-left:1px solid #cddbd4;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#536975}@media(max-width:540px){.scholar-footer-indexed{flex-basis:100%;margin:0;padding:0;border:0}}
+/* Small phones: the Uzbek and Russian submit labels are long; keep the menu button on screen. */
+@media(max-width:420px){.scholar-actions{gap:7px}.scholar-languages{gap:6px}.scholar-submit-mobile{padding:7px 8px !important;gap:4px !important}.scholar-brand{gap:6px}.scholar-brand>strong{font-size:28px;padding-right:6px}.scholar-brand>span{font-size:10px;letter-spacing:.06em}}
+@media(max-width:375px){.scholar-submit-mobile{font-size:10px !important}.scholar-languages{gap:5px}}
+/* 320 px phones: the header keeps the send icon; its label stays as aria-label and in the menu. */
+@media(max-width:345px){.scholar-submit-mobile>span{display:none}.scholar-submit-mobile{padding:8px !important}}

@@ -7,6 +7,8 @@ import { prepareCurrentPublicationPdf } from './current-publication';
 import { readArticlePdf } from './storage';
 import { findSubject, resolveSubjectId } from '@/lib/subjects';
 import { subjectCoverSvg } from '@/lib/issues/subject-cover-art';
+import { issueCoverSvg } from '@/lib/issues/cover-art';
+import { usesGeneratedCover } from '@/lib/issues/cover-source';
 import { createServerClient } from '@/lib/supabase/server';
 
 export { orderIssueArticles };
@@ -37,7 +39,8 @@ export async function generateIssueCoverPdf(
   issue: Issue,
   settings: JournalSettings,
   imageBytes?: Uint8Array | null,
-  lang: Language = 'uz'
+  lang: Language = 'uz',
+  fullBleed = false
 ) {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595.28, 841.89]);
@@ -72,6 +75,11 @@ export async function generateIssueCoverPdf(
   };
 
   // An uploaded cover is preserved as full artwork, with a separate issue-information footer.
+  // A generated cover already carries the issue details: it fills the page as it is.
+  if (imageBytes && fullBleed) {
+    page.drawImage(await doc.embedPng(imageBytes), { x: 0, y: 0, width: 595.28, height: 841.89 });
+    return doc.save();
+  }
   if (imageBytes) {
     const png = await sharp(imageBytes, { limitInputPixels: 40000000 }).rotate().resize(1600, 2200, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
     const image = await doc.embedPng(png);
@@ -113,8 +121,11 @@ export async function buildIssueCollection(
   if (!published.length) throw new IssueCollectionError('This issue has no published articles yet.', 404);
   if (published.length > 150) throw new IssueCollectionError('This issue exceeds the automatic collection limit. Contact the editorial office.', 413);
   const result = await PDFDocument.create();
-  const cover = subject ? await sharp(Buffer.from(subjectCoverSvg(subject.id, issue, settings, lang))).png().toBuffer() : await coverBytes(issue.cover_image_url);
-  if (!subject && issue.cover_image_url && issue.cover_image_url !== '/images/issue-cover-default.svg' && !cover) {
+  const generated = Boolean(subject) || usesGeneratedCover(issue);
+  const artwork = subject ? subjectCoverSvg(subject.id, issue, settings, lang) : generated ? issueCoverSvg(issue, settings, lang) : null;
+  // 1600 px wide (about 190 dpi on A4); the SVG text is outlines, so no server fonts are involved.
+  const cover = artwork ? await sharp(Buffer.from(artwork), { density: 96 }).png().toBuffer() : await coverBytes(issue.cover_image_url);
+  if (!generated && issue.cover_image_url && !cover) {
     throw new IssueCollectionError('The issue cover is unavailable. Upload a JPG, PNG or WebP cover in issue settings, or select the default cover.', 409);
   }
   async function append(bytes: Uint8Array) {
@@ -122,7 +133,7 @@ export async function buildIssueCollection(
     if (result.getPageCount() + doc.getPageCount() > 1500) throw new IssueCollectionError('This issue exceeds the automatic page limit.', 413);
     const pages = await result.copyPages(doc, doc.getPageIndices()); pages.forEach(page => result.addPage(page));
   }
-  try { await append(await generateIssueCoverPdf(issue, settings, cover, lang)); }
+  try { await append(await generateIssueCoverPdf(issue, settings, cover, lang, generated)); }
   catch { throw new IssueCollectionError('The issue cover cannot be read. Upload a valid JPG, PNG or WebP cover in issue settings.', 409); }
   // A complete issue follows its assigned page sequence across subjects. Grouping
   // the articles by subject here can move later pages ahead of earlier ones.

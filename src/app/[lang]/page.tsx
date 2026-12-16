@@ -1,4 +1,5 @@
 import { IssueCoverImage } from '@/components/issues/IssueCoverImage';
+import { issueCoverSrc } from '@/lib/issues/cover-source';
 import { collectionVisibilityMessage } from '@/lib/issues/collection-policy';
 import Link from 'next/link';
 import { ArrowUpRight, Search, ArrowRight, BookOpen } from 'lucide-react';
@@ -78,7 +79,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
         {issue ? (
           <>
             <Link className="catalog-current-cover" href={`/${currentLang}/current`} aria-label={t.current}>
-              <IssueCoverImage src={issue.cover_image_url} alt={`${issue[`title_${currentLang}`] || issue.title_uz || t.current} cover`} className="object-contain" />
+              <IssueCoverImage src={issueCoverSrc(issue, currentLang)} alt={`${issue[`title_${currentLang}`] || issue.title_uz || t.current} cover`} className="object-contain" />
             </Link>
             <div className="catalog-issue-number">{issue.year}<span>{t.editionLabel(issue.volume, issue.issue_number)}</span></div>
             <p>{issue[`title_${currentLang}`] || issue.title_uz || t.scope}</p>
@@ -98,7 +99,6 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
           <article className="catalog-subject" key={subject.id}>
             <Link className="catalog-numbered-cover" href={`/${currentLang}/subjects/${subject.id}${issue ? `?issue=${issue.id}` : ''}`} aria-label={`${subjectLabel(subject.id, currentLang)} — ${t.explore}`}>
               <SubjectCover subjectId={subject.id} issueId={issue?.id} alt={`AGM Journal — ${subjectLabel(subject.id, currentLang)}`} lang={currentLang} />
-              {issue && <span className="catalog-cover-edition"><strong>{t.editionLabel(issue.volume, issue.issue_number)}</strong><span>{issue.year}</span></span>}
             </Link>
             <div className="subject-info">
               <span>{t.section} / {String(i + 1).padStart(2, '0')}</span>

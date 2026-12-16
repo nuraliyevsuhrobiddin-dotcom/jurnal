@@ -1,6 +1,7 @@
 import { collectionPendingMessage, collectionVisibilityMessage } from '@/lib/issues/collection-policy';
 import { notFound } from 'next/navigation';
 import { orderIssueArticles } from '@/lib/issues/article-order';
+import { issueCoverSrc } from '@/lib/issues/cover-source';
 import React from 'react';
 import { IssueCoverImage } from '@/components/issues/IssueCoverImage';
 import { IssueDownloadLink } from '@/components/issues/IssueDownloadLink';
@@ -33,7 +34,7 @@ export async function IssuePage({ lang: currentLang, issueId }: { lang: Language
     : currentLang === 'ru' && issue.description_ru
       ? issue.description_ru
       : issue.description_uz;
-  const coverUrl = issue.cover_image_url && !/^\/images\/issue-\d+-cover\.png$/i.test(issue.cover_image_url) ? issue.cover_image_url : '/images/issue-cover-default.svg';
+  const coverUrl = issueCoverSrc(issue, currentLang);
 
   return (
     <div className="journal-container interior-page current-page issue-page py-8 space-y-6">

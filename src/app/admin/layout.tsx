@@ -16,7 +16,11 @@ import {
   X,
   ShieldCheck,
   Mail,
-  LogOut
+  LogOut,
+  ClipboardCheck,
+  Layers,
+  MessageSquare,
+  DatabaseBackup,
 } from 'lucide-react';
 
 export default function AdminLayout({
@@ -42,21 +46,28 @@ export default function AdminLayout({
     return <>{children}</>;
   }
 
-  const menuItems = [
-    { href: '/admin/collections', label: 'Yo‘nalish to‘plamlari', icon: BookMarked },
-    { href: '/admin/staff', label: 'Tahririyat hisoblari', icon: ShieldCheck },
-    { href: '/admin/reviews', label: 'Taqrizlar', icon: FileText },
-    { href: '/admin/backups', label: 'Zaxira nusxalari', icon: History },
-    { href: '/admin/integrations', label: 'Ilmiy integratsiyalar', icon: Globe },
-    { href: '/admin/notifications', label: 'Email bildirishnomalari', icon: Mail },
-    { href: '/admin/messages', label: 'Murojaatlar', icon: Mail },
-    { href: '/admin', label: 'Boshqaruv paneli', icon: LayoutDashboard },
-    { href: '/admin/articles', label: 'Maqolalar ro‘yxati', icon: FileText },
-    { href: '/admin/issues', label: 'Jurnal sonlari', icon: BookMarked },
-    { href: '/admin/editorial-board', label: 'Tahririyat a’zolari', icon: Users },
-    { href: '/admin/certificates', label: 'Sertifikatlar', icon: Award },
-    { href: '/admin/audit-logs', label: 'Audit jurnali', icon: History },
-    { href: '/admin/settings', label: 'Jurnal sozlamalari', icon: Settings },
+  // Daily publishing work first, then the editorial office, then system settings.
+  const menuGroups = [
+    { label: 'Nashr', items: [
+      { href: '/admin', label: 'Boshqaruv paneli', icon: LayoutDashboard },
+      { href: '/admin/articles', label: 'Maqolalar ro‘yxati', icon: FileText },
+      { href: '/admin/reviews', label: 'Taqrizlar', icon: ClipboardCheck },
+      { href: '/admin/issues', label: 'Jurnal sonlari', icon: BookMarked },
+      { href: '/admin/collections', label: 'Yo‘nalish to‘plamlari', icon: Layers },
+      { href: '/admin/certificates', label: 'Sertifikatlar', icon: Award },
+    ] },
+    { label: 'Tahririyat', items: [
+      { href: '/admin/editorial-board', label: 'Tahririyat a’zolari', icon: Users },
+      { href: '/admin/messages', label: 'Murojaatlar', icon: MessageSquare },
+      { href: '/admin/notifications', label: 'Email bildirishnomalari', icon: Mail },
+    ] },
+    { label: 'Tizim', items: [
+      { href: '/admin/integrations', label: 'Ilmiy integratsiyalar', icon: Globe },
+      { href: '/admin/staff', label: 'Tahririyat hisoblari', icon: ShieldCheck },
+      { href: '/admin/backups', label: 'Zaxira nusxalari', icon: DatabaseBackup },
+      { href: '/admin/audit-logs', label: 'Audit jurnali', icon: History },
+      { href: '/admin/settings', label: 'Jurnal sozlamalari', icon: Settings },
+    ] },
   ];
 
   return (
@@ -102,8 +113,10 @@ export default function AdminLayout({
           </div>
 
           {/* Nav Links */}
-          <nav className="p-4 space-y-1">
-            {menuItems.map((item) => {
+          <nav className="p-4 space-y-4" aria-label="Boshqaruv bo‘limlari">
+            {menuGroups.map(group => <div key={group.label} className="space-y-1">
+            <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{group.label}</p>
+            {group.items.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(`${item.href}/`));
               return (
@@ -122,6 +135,7 @@ export default function AdminLayout({
                 </Link>
               );
             })}
+            </div>)}
           </nav>
         </div>
 

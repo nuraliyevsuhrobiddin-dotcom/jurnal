@@ -1,10 +1,7 @@
 // Run once with: node scripts/open-first-issue.mjs --date=YYYY-MM-DD --apply
 // Without --apply this only previews the planned record. Existing issues are never replaced.
 import fs from 'node:fs';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import ts from 'typescript';
-import sharp from 'sharp';
 import { createClient } from '@supabase/supabase-js';
 import nextEnv from '@next/env';
 nextEnv.loadEnvConfig(process.cwd());
@@ -26,20 +23,13 @@ async function main() {
     description_ru: 'Междисциплинарные исследования в области науки, технологий, экономики, образования и гуманитарных дисциплин. Приём статей открыт; принятые работы появятся после редакционной проверки и публикации.',
     created_at: now, updated_at: now };
   if (!process.argv.includes('--apply')) { console.log(JSON.stringify({ result: 'preview', issue })); return; }
-  const filename = path.resolve('src/lib/issues/cover-art.ts');
-  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-  const { issueCoverSvg } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
-  const png = await sharp(Buffer.from(issueCoverSvg(issue, row.value))).png().toBuffer();
-  const key = `issues/${id}.png`;
-  const { error: uploadError } = await client.storage.from('journal-covers').upload(key, png, { contentType: 'image/png', upsert: false, cacheControl: '31536000' });
-  if (uploadError) throw uploadError;
-  issue.cover_image_url = client.storage.from('journal-covers').getPublicUrl(key).data.publicUrl;
+  // No stored image: the site draws the journal's generated cover (/api/issues/<id>/cover).
+  issue.cover_image_url = '/images/issue-cover-default.svg';
+  void row;
   const { error: saveError } = await client.rpc('save_journal_issue', { issue_data: issue });
   if (saveError) throw saveError;
   const { data: saved, error: verifyError } = await client.from('issues').select('*').eq('id', id).single();
   if (verifyError || !saved?.is_current) throw verifyError || new Error('Issue verification failed');
-  fs.mkdirSync('public/images/issues', { recursive: true });
-  fs.writeFileSync(`public/images/issues/agm-${year}-v1-n1.png`, png);
   fs.mkdirSync('artifacts', { recursive: true }); fs.writeFileSync('artifacts/first-issue-record.json', JSON.stringify(saved, null, 2));
   const audit = await client.from('audit_logs').insert({ id: randomUUID(), user_email: 'admin@agmjoural.uz', action: 'ISSUE_CREATE', entity_type: 'issue', entity_id: id,
     details: { volume: 1, issue: 1, year, source: 'authorized launch setup' }, ip_address: '127.0.0.1', created_at: now });

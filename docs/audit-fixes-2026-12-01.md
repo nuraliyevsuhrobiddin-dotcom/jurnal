@@ -23,3 +23,13 @@ Bosh sahifa va footer’ga Open Access va CC BY 4.0 belgilari qo‘shildi. DOAJ 
 Nizomlar 1.4.0 versiyasiga yangilandi. Ichki tekshiruv iboralari ("invented", "o‘ylab topilgan") oddiy rasmiy jumlalarga almashtirildi. Indekslash siyosati yangi tasdiqlangan havolalar tartibini, maxfiylik siyosati esa ORCID cookie’larini, xeshlangan IP cheklovini va email yetkazish xizmatini tavsiflaydi. Inglizcha va ruscha sahifalar uchun manzilni Admin → Sozlamalar’dagi yangi maydonlarga kiriting; aks holda o‘zbekcha manzil ko‘rsatiladi. Kontakt sahifasidagi uydirma zaxira manzil olib tashlandi.
 
 `seed.sql`, `FULL_SETUP.sql` va mahalliy standart ma’lumotlardan namunaviy tahrir hay’ati olib tashlandi. Unda haqiqiy akademik va uydirma ORCID/email’lar bor edi. Jonli saytdagi tahrir hay’ati alohida tekshirilishi kerak: ro‘yxatda faqat yozma rozilik bergan haqiqiy a’zolar qolsin.
+
+## Muqovalar (2026-12-16)
+
+Jurnal soni va yetti fan yo‘nalishi muqovalari sertifikat bilan bir uslubda qayta chizildi: to‘q fon, oltin ramka, serif masthead, guilloche naqsh. Son muqovasida jild, son va yil bandi hamda son raqami yozilgan rozetka bor; rozetka naqshi har bir son uchun boshqacha. Fan muqovalarining har birida o‘z rangi va chizmasi bor (atom, tishli g‘ildirak, DNK, diagramma, tarmoq, kitob, rozetka). Barcha matn Noto shriftlaridan vektor konturga aylantiriladi (`src/lib/issues/vector-text.ts`), shuning uchun muqova brauzerda, PDF’da va shriftsiz serverda bir xil chiqadi.
+
+Son muqovasi endi `/api/issues/<id>/cover` orqali avtomatik chiziladi. Admin panelda yuklangan rasm (tasodifiy nomli fayl) o‘zgarishsiz qoladi; avtomatik muqovaga qaytish uchun Admin → Jurnal sonlari → tahrirlash → “Avtomatik muqovaga qaytarish”. Ishga tushirish skripti saqlagan eski PNG muqova (fayl nomi sonning o‘z ID’si) avtomatik yangisiga almashtiriladi — bazada hech narsa o‘zgarmaydi. To‘plam PDF’ida avtomatik muqova butun sahifani egallaydi. Dizayn o‘zgarsa, `src/lib/issues/cover-source.ts` dagi `COVER_VERSION` raqamini oshiring.
+
+Sertifikatdagi logotiplar qatori saytdagi bilan bir xil: Google Scholar, Crossref, Zenodo, ORCID, Open Access va CC BY 4.0 — sayt ranglarida (“Google” rangli, ORCID yashil, Open Access to‘q sariq), bitta balandlikda, teng oraliqda. Avval yozuvlar har xil rangda edi, Crossref pastroq turardi, Open Access va CC BY yo‘q edi. `/certificate/<raqam>` sahifasi ham 6 ta belgini ko‘rsatadi.
+
+Mobil sarlavhada o‘zbekcha “Maqola yuborish” tugmasi 390 px va undan tor ekranlarda menyu tugmasini ekrandan chiqarib yuborardi; endi 320 px gacha sig‘adi (320 px’da tugmada faqat belgi qoladi).

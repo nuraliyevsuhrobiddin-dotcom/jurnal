@@ -2,6 +2,7 @@ import { publicPageMetadata } from '@/lib/page-metadata';
 import React from 'react';
 import Link from 'next/link';
 import { IssueCoverImage } from '@/components/issues/IssueCoverImage';
+import { issueCoverSrc } from '@/lib/issues/cover-source';
 import { IssueDownloadLink } from '@/components/issues/IssueDownloadLink';
 import { Language } from '@/types/journal';
 import { getDictionary } from '@/lib/i18n/dictionaries';
@@ -71,7 +72,7 @@ export default async function ArchivePage({
                     className="overflow-hidden rounded-xl academic-border academic-shadow bg-white flex flex-col justify-between hover:border-teal-700 transition-all"
                   >
                     <div className="issue-archive-cover relative h-56 overflow-hidden bg-navy-900">
-                      <IssueCoverImage src={iss.cover_image_url} alt={`${title || `Vol. ${iss.volume}, No. ${iss.issue_number}`} — ${currentLang === 'en' ? 'issue cover' : currentLang === 'ru' ? 'обложка выпуска' : 'jurnal muqovasi'}`} className="object-cover transition-transform duration-500 hover:scale-105" />
+                      <IssueCoverImage src={issueCoverSrc(iss, currentLang)} alt={`${title || `Vol. ${iss.volume}, No. ${iss.issue_number}`} — ${currentLang === 'en' ? 'issue cover' : currentLang === 'ru' ? 'обложка выпуска' : 'jurnal muqovasi'}`} className="object-cover transition-transform duration-500 hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-navy-950/95 via-navy-950/25 to-navy-950/10" />
                       <div className="absolute inset-x-4 bottom-4 text-white"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-gold-300">AGM Journal · {iss.year}</p><p className="mt-1 line-clamp-2 font-serif text-lg font-bold">{title}</p></div>
                     </div>
