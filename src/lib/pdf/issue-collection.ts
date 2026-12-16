@@ -9,6 +9,7 @@ import { findSubject, resolveSubjectId } from '@/lib/subjects';
 import { subjectCoverSvg } from '@/lib/issues/subject-cover-art';
 import { issueCoverSvg } from '@/lib/issues/cover-art';
 import { usesGeneratedCover } from '@/lib/issues/cover-source';
+import { coverArticles } from '@/lib/issues/cover-render';
 import { createServerClient } from '@/lib/supabase/server';
 
 export { orderIssueArticles };
@@ -122,7 +123,8 @@ export async function buildIssueCollection(
   if (published.length > 150) throw new IssueCollectionError('This issue exceeds the automatic collection limit. Contact the editorial office.', 413);
   const result = await PDFDocument.create();
   const generated = Boolean(subject) || usesGeneratedCover(issue);
-  const artwork = subject ? subjectCoverSvg(subject.id, issue, settings, lang) : generated ? issueCoverSvg(issue, settings, lang) : null;
+  const lines = coverArticles(published);
+  const artwork = subject ? subjectCoverSvg(subject.id, issue, settings, lang, lines) : generated ? issueCoverSvg(issue, settings, lang, lines) : null;
   // 1600 px wide (about 190 dpi on A4); the SVG text is outlines, so no server fonts are involved.
   const cover = artwork ? await sharp(Buffer.from(artwork), { density: 96 }).png().toBuffer() : await coverBytes(issue.cover_image_url);
   if (!generated && issue.cover_image_url && !cover) {

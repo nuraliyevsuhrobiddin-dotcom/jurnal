@@ -9,7 +9,7 @@ import { getCatalogArticles, getCurrentIssue, getJournalSettings } from '@/lib/d
 import { confirmedIndexing } from '@/lib/indexing';
 import { ArticleCard } from '@/components/article/ArticleCard';
 import './catalog.css';
-import { subjectCollections, subjectLabel } from '@/lib/subjects';
+import { subjectCollections, subjectLabel, subjectScope } from '@/lib/subjects';
 import { SubjectCover } from '@/components/subjects/SubjectCover';
 import { publicPageMetadata } from '@/lib/page-metadata';
 import { IntegrationLogos } from '@/components/home/IntegrationLogos';
@@ -31,7 +31,6 @@ const copy = {
     noIssue: 'Joriy son hali e’lon qilinmagan.', scope: 'Ko‘p tarmoqli ilmiy jurnal',
     editionLabel: (v: number, n: number) => `JILD ${v} / SON ${n}`,
     labels: ['Tabiiy fanlar', 'Muhandislik va texnologiya', 'Tibbiyot va hayot fanlari', 'Iqtisodiyot va biznes', 'Ijtimoiy fanlar', 'Ta’lim va gumanitar fanlar', 'Ko‘p tarmoqli tadqiqotlar'],
-    descriptions: ['Fizika, kimyo, matematika va atrof-muhit tadqiqotlari.', 'Hisoblash texnikasi, muhandislik va amaliy innovatsiyalar.', 'Biologiya, salomatlik va tibbiyot tadqiqotlari.', 'Iqtisodiy rivojlanish, moliya va boshqaruv.', 'Jamiyat, huquq va ijtimoiy jarayonlar.', 'Pedagogika, tilshunoslik, tarix va madaniyat.', 'Fanlararo va yangi ilmiy sohalardagi tadqiqotlar.'],
   },
   en: {
     eyebrow: 'AGM JOURNAL · RESEARCH PUBLICATIONS', title: 'Research publications', intro: 'Articles, subject collections and journal issues in one catalog.',
@@ -41,7 +40,6 @@ const copy = {
     noIssue: 'The current issue has not been announced yet.', scope: 'Multidisciplinary research journal',
     editionLabel: (v: number, n: number) => `VOL. ${v} / NO. ${n}`,
     labels: ['Natural sciences', 'Engineering & technology', 'Medicine & life sciences', 'Economics & business', 'Social sciences', 'Education & humanities', 'Multidisciplinary research'],
-    descriptions: ['Physics, chemistry, mathematics and environmental research.', 'Computing, engineering and applied innovation.', 'Biology, health and medical research.', 'Economic development, finance and management.', 'Society, law and social processes.', 'Education, linguistics, history and culture.', 'Multidisciplinary and emerging field research.'],
   },
   ru: {
     eyebrow: 'AGM JOURNAL · НАУЧНЫЕ ПУБЛИКАЦИИ', title: 'Каталог научных публикаций', intro: 'Статьи, тематические коллекции и выпуски журнала — в едином каталоге.',
@@ -51,7 +49,6 @@ const copy = {
     noIssue: 'Текущий выпуск ещё не опубликован.', scope: 'Мультидисциплинарный научный журнал',
     editionLabel: (v: number, n: number) => `ТОМ ${v} / ВЫПУСК ${n}`,
     labels: ['Естественные науки', 'Инженерия и технологии', 'Медицина и биология', 'Экономика и бизнес', 'Социальные науки', 'Образование и гуманитарные науки', 'Междисциплинарные исследования'],
-    descriptions: ['Физика, химия, математика и исследования окружающей среды.', 'Вычислительная техника, инженерия и прикладные инновации.', 'Биология, здоровье и медицинские исследования.', 'Экономическое развитие, финансы и управление.', 'Общество, право и социальные процессы.', 'Образование, языкознание, история и культура.', 'Исследования на стыке научных дисциплин.'],
   },
 };
 
@@ -103,7 +100,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
             <div className="subject-info">
               <span>{t.section} / {String(i + 1).padStart(2, '0')}</span>
               <h3><Link href={`/${currentLang}/subjects/${subject.id}`}>{subjectLabel(subject.id, currentLang)}</Link></h3>
-              <p>{t.descriptions[i]}</p>
+              <p>{subjectScope(subject.id, currentLang)}</p>
               <Link className="catalog-text-link" href={`/${currentLang}/subjects/${subject.id}`}>{t.explore}<ArrowUpRight size={15} /></Link>
             </div>
           </article>

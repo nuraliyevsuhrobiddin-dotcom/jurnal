@@ -1,142 +1,190 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { JournalSettings, Language } from '@/types/journal';
 import { siteBase } from '@/lib/site-url';
-import { fitSize, text, wrap, type TextStyle } from './vector-text';
+import { fitSize, measure, text, wrap, type TextStyle } from './vector-text';
 
-// Shared building blocks for issue and subject covers (1200 × 1697, A4 ratio).
-// The family matches the certificate: deep ground, gold rules, guilloche line work.
+// Classic academic cover (1200 × 1697, A4 ratio): cream paper, a deep masthead
+// band, a generative artwork panel, the articles of the issue, and the journal
+// seal. All text is vector outlines (vector-text.ts), so a server without fonts
+// renders it unchanged.
 
 export const W = 1200, H = 1697;
 export const GOLD = '#c9a45c';
-export const WHITE = '#ffffff';
+const PAPER = '#f7f3ea', INK = '#14263a', SEPIA = '#6a5a3a', LABEL = '#8a6a2c', RULE = '#d8cdb6';
 
-export interface Palette { top: string; bottom: string; accent: string }
+export interface CoverArticle { title: string; authors: string[] }
+export interface CoverTheme { band: string; art: string[] }
 
-const r1 = (value: number) => Math.round(value * 10) / 10;
-const polyline = (points: [number, number][]) => points.map(([x, y], i) => `${i ? 'L' : 'M'}${r1(x)} ${r1(y)}`).join('');
-
-export function open(palette: Palette, title: string) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title.replace(/[<>&"]/g, '')}">
-<defs>
-  <linearGradient id="ground" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${palette.top}"/><stop offset="1" stop-color="${palette.bottom}"/></linearGradient>
-  <radialGradient id="glow" cx="0.5" cy="0.6" r="0.55"><stop offset="0" stop-color="${palette.accent}" stop-opacity="0.16"/><stop offset="1" stop-color="${palette.accent}" stop-opacity="0"/></radialGradient>
-</defs>
-<rect width="${W}" height="${H}" fill="url(#ground)"/>
-<rect width="${W}" height="${H}" fill="url(#glow)"/>`;
-}
-
-/** Double gold frame with diamond corner marks. */
-export function frame() {
-  const corners = [[56, 56], [W - 56, 56], [56, H - 56], [W - 56, H - 56]]
-    .map(([x, y]) => `<path d="M${x} ${y - 9}L${x + 9} ${y}L${x} ${y + 9}L${x - 9} ${y}Z" fill="${GOLD}"/>`).join('');
-  return `<rect x="44" y="44" width="${W - 88}" height="${H - 88}" fill="none" stroke="${GOLD}" stroke-width="2"/>
-<rect x="56" y="56" width="${W - 112}" height="${H - 112}" fill="none" stroke="${GOLD}" stroke-opacity="0.45"/>${corners}`;
-}
-
-/** Horizontal guilloche field: sine lines whose amplitude swells towards the centre. */
-export function waveField(top: number, bottom: number, color: string, seed: number, lines = 20, opacity = 0.22) {
-  let d = '';
-  for (let i = 0; i < lines; i++) {
-    const base = top + ((bottom - top) * (i + 0.5)) / lines;
-    const points: [number, number][] = [];
-    for (let x = 64; x <= W - 64; x += 7) {
-      const envelope = Math.exp(-(((x - W / 2) / 360) ** 2)) * Math.sin(Math.PI * (base - top) / (bottom - top));
-      points.push([x, base + (6 + 22 * envelope) * Math.sin(x / (22 + (seed % 5) * 2) + i * 0.55 + seed)]);
-    }
-    d += polyline(points);
-  }
-  return `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="1.2"/>`;
-}
-
-/** Spirograph-style rosette; `seed` varies petal counts so each issue differs. */
-export function rosette(cx: number, cy: number, radius: number, color: string, seed: number) {
-  const rings = [
-    { r: radius, a: radius * 0.07, k: 24 + (seed % 3) * 4, o: 0.75 },
-    { r: radius * 0.86, a: radius * 0.09, k: 18 + (seed % 4) * 2, o: 0.6 },
-    { r: radius * 0.71, a: radius * 0.06, k: 30 + (seed % 2) * 6, o: 0.55 },
-    { r: radius * 0.56, a: radius * 0.1, k: 12 + (seed % 3) * 2, o: 0.5 },
-  ];
-  let out = '';
-  rings.forEach((ring, index) => {
-    for (const phase of [0, Math.PI / ring.k]) {
-      const points: [number, number][] = [];
-      for (let step = 0; step <= 540; step++) {
-        const t = (step / 540) * Math.PI * 2;
-        const r = ring.r + ring.a * Math.sin(ring.k * t + phase + index);
-        points.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
-      }
-      out += `<path d="${polyline(points)}Z" fill="none" stroke="${color}" stroke-opacity="${ring.o}" stroke-width="1.3"/>`;
-    }
-  });
-  return out + `<circle cx="${cx}" cy="${cy}" r="${r1(radius * 1.1)}" fill="none" stroke="${color}" stroke-opacity="0.35"/>`;
-}
-
-const mastheadCopy: Record<Language, { eyebrow: string; subtitle: string }> = {
-  uz: { eyebrow: 'XALQARO KO‘P TARMOQLI ILMIY JURNAL', subtitle: 'Ilmiy tadqiqotlar · Tahlil · Kashfiyotlar' },
-  en: { eyebrow: 'INTERNATIONAL MULTIDISCIPLINARY SCIENTIFIC JOURNAL', subtitle: 'Research · Analysis · Discovery' },
-  ru: { eyebrow: 'МЕЖДУНАРОДНЫЙ МЕЖДИСЦИПЛИНАРНЫЙ НАУЧНЫЙ ЖУРНАЛ', subtitle: 'Исследования · Анализ · Открытия' },
+const copy: Record<Language, {
+  eyebrow: string; tagline: string; edition: (volume: number, issue: number) => string;
+  inIssue: string; inCollection: string; collection: string; more: (count: number) => string;
+  fields: string; scope: string; open: string; access: string;
+}> = {
+  uz: {
+    eyebrow: 'XALQARO KO‘P TARMOQLI ILMIY JURNAL', tagline: 'Ilmiy tadqiqotlar · Tahlil · Kashfiyotlar',
+    edition: (v, n) => `JILD ${v} · SON ${n}`, inIssue: 'USHBU SONDA', inCollection: 'USHBU TO‘PLAMDA', collection: 'MAVZULI TO‘PLAM',
+    more: count => `va yana ${count} ta maqola`, fields: 'FAN YO‘NALISHLARI', scope: 'YO‘NALISH DOIRASI', open: 'Maqolalar qabul qilinmoqda', access: 'OCHIQ KIRISH · CC BY 4.0',
+  },
+  en: {
+    eyebrow: 'INTERNATIONAL MULTIDISCIPLINARY SCIENTIFIC JOURNAL', tagline: 'Research · Analysis · Discovery',
+    edition: (v, n) => `VOLUME ${v} · ISSUE ${n}`, inIssue: 'IN THIS ISSUE', inCollection: 'IN THIS COLLECTION', collection: 'SUBJECT COLLECTION',
+    more: count => `and ${count} more article${count === 1 ? '' : 's'}`, fields: 'RESEARCH FIELDS', scope: 'SCOPE', open: 'Submissions are open', access: 'OPEN ACCESS · CC BY 4.0',
+  },
+  ru: {
+    eyebrow: 'МЕЖДУНАРОДНЫЙ МЕЖДИСЦИПЛИНАРНЫЙ НАУЧНЫЙ ЖУРНАЛ', tagline: 'Исследования · Анализ · Открытия',
+    edition: (v, n) => `ТОМ ${v} · ВЫПУСК ${n}`, inIssue: 'В ЭТОМ ВЫПУСКЕ', inCollection: 'В ЭТОЙ КОЛЛЕКЦИИ', collection: 'ТЕМАТИЧЕСКАЯ КОЛЛЕКЦИЯ',
+    more: count => `и ещё статей: ${count}`, fields: 'НАУЧНЫЕ НАПРАВЛЕНИЯ', scope: 'ТЕМАТИКА', open: 'Приём статей открыт', access: 'ОТКРЫТЫЙ ДОСТУП · CC BY 4.0',
+  },
 };
+export const coverCopy = (lang: Language) => copy[lang] || copy.uz;
 
-/** Journal name as a masthead: a short first word becomes the monogram, as in the site logo. */
-export function masthead(settings: Pick<JournalSettings, 'journal_name'>, lang: Language, accent: string, scale = 1) {
-  const copy = mastheadCopy[lang] || mastheadCopy.uz;
+/** Small deterministic generator, so the same issue always gets the same artwork. */
+function rng(seed: number) {
+  let state = (seed >>> 0) || 1;
+  return () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+export function seedOf(value: string) {
+  let hash = 2166136261;
+  for (const char of value) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
+  return hash >>> 0;
+}
+const r1 = (value: number) => Math.round(value * 10) / 10;
+
+/**
+ * Generative flow-field artwork: short strokes following a smooth vector field,
+ * coloured across the panel. Every seed gives a different but stable picture.
+ */
+export function flowArt(x0: number, y0: number, w: number, h: number, seed: number, colours: string[], count = 1100, steps = 80) {
+  const random = rng(seed);
+  const f = [0.004 + random() * 0.002, 0.0035 + random() * 0.002, 0.002 + random() * 0.0012];
+  const p = [random() * 6.28, random() * 6.28, random() * 6.28];
+  const angle = (x: number, y: number) => (Math.sin(x * f[0] + p[0]) + Math.sin(y * f[1] + p[1]) + Math.sin((x + y) * f[2] + p[2])) * 1.35;
+  const thin = colours.map(() => ''), bold = colours.map(() => '');
+  for (let i = 0; i < count; i++) {
+    let x = x0 + random() * w, y = y0 + random() * h;
+    const t = Math.min(0.999, Math.max(0, ((x - x0) / w) * 0.55 + ((y - y0) / h) * 0.45 + (random() - 0.5) * 0.3));
+    const bucket = Math.floor(t * colours.length);
+    let d = `M${r1(x)} ${r1(y)}`;
+    const length = steps * (0.5 + random());
+    for (let s = 0; s < length; s++) {
+      const a = angle(x, y);
+      x += Math.cos(a) * 4; y += Math.sin(a) * 4;
+      if (x < x0 || x > x0 + w || y < y0 || y > y0 + h) break;
+      d += `L${r1(x)} ${r1(y)}`;
+    }
+    if (i % 23 === 0) bold[bucket] += d; else thin[bucket] += d;
+  }
+  return `<clipPath id="art"><rect x="${x0}" y="${y0}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#art)" fill="none" stroke-linecap="round">${
+    colours.map((colour, i) => `<path d="${thin[i]}" stroke="${colour}" stroke-opacity="0.5" stroke-width="1.15"/><path d="${bold[i]}" stroke="${colour}" stroke-opacity="0.9" stroke-width="2.4"/>`).join('')}</g>`;
+}
+
+export function paper(title: string) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title.replace(/[<>&"]/g, '')}"><rect width="${W}" height="${H}" fill="${PAPER}"/>`;
+}
+
+/** Deep masthead band: journal name as in the site logo, edition and year on the right. */
+export function masthead(settings: Pick<JournalSettings, 'journal_name'>, lang: Language, band: string, edition: string, year: string) {
+  const t = coverCopy(lang);
+  let out = `<rect width="${W}" height="350" fill="${band}"/><rect y="350" width="${W}" height="6" fill="${GOLD}"/>`;
+  const eyebrow: TextStyle = { font: 'sansBold', size: 19, tracking: 6 };
+  out += text(t.eyebrow, 90, 110, { ...eyebrow, size: fitSize(t.eyebrow, eyebrow, 1020) }, GOLD);
   const words = settings.journal_name.trim().split(/\s+/);
-  const monogram = words.length > 1 && words[0].length <= 5;
-  const y = (value: number) => 70 + (value - 70) * scale;
-  let out = '';
-  const eyebrow: TextStyle = { font: 'sansBold', size: 19, tracking: 7 };
-  out += text(copy.eyebrow, W / 2, y(150), { ...eyebrow, size: fitSize(copy.eyebrow, eyebrow, 960) }, GOLD, 'middle');
-  if (monogram) {
-    const mark: TextStyle = { font: 'serifBold', size: 225 * scale, tracking: 4 };
-    out += text(words[0].toUpperCase(), W / 2, y(338), { ...mark, size: fitSize(words[0].toUpperCase(), mark, 900) }, WHITE, 'middle');
-    const rest = words.slice(1).join(' ').toUpperCase();
-    const restStyle: TextStyle = { font: 'sans', size: 48 * scale, tracking: 26 * scale };
-    out += text(rest, W / 2, y(412), { ...restStyle, size: fitSize(rest, restStyle, 900) }, WHITE, 'middle');
+  if (words.length > 1 && words[0].length <= 5) {
+    const mark: TextStyle = { font: 'serifBold', size: 170, tracking: 2 };
+    const first = words[0].toUpperCase(), rest = words.slice(1).join(' ').toUpperCase();
+    out += text(first, 84, 262, mark, '#ffffff');
+    const restX = 92 + measure(first, mark) + 10;
+    out += text(rest, restX, 262, { font: 'sans', size: fitSize(rest, { font: 'sans', size: 44, tracking: 16 }, 770 - restX), tracking: 16 }, '#ffffff');
   } else {
     const name = settings.journal_name.toUpperCase();
-    const style: TextStyle = { font: 'serifBold', size: 120 * scale, tracking: 3 };
-    out += text(name, W / 2, y(360), { ...style, size: fitSize(name, style, 960) }, WHITE, 'middle');
+    out += text(name, 88, 250, { font: 'serifBold', size: fitSize(name, { font: 'serifBold', size: 110 }, 660) }, '#ffffff');
   }
-  const ruleY = y(458);
-  out += `<path d="M300 ${ruleY}H574M626 ${ruleY}H900" stroke="${GOLD}" stroke-width="1.6"/><path d="M600 ${ruleY - 9}L609 ${ruleY}L600 ${ruleY + 9}L591 ${ruleY}Z" fill="${GOLD}"/>`;
-  out += text(copy.subtitle, W / 2, y(512), { font: 'serifItalic', size: 31 * scale }, accent, 'middle');
+  out += text(t.tagline, 92, 312, { font: 'serifItalic', size: 26 }, '#d6d0c2', undefined, 0.85);
+  out += text(edition, 1110, 228, { font: 'sansBold', size: fitSize(edition, { font: 'sansBold', size: 22, tracking: 4 }, 330), tracking: 4 }, '#ffffff', 'end');
+  out += text(year, 1110, 290, { font: 'serifBold', size: 56 }, GOLD, 'end');
   return out;
 }
 
-/** Three labelled cells (e.g. volume, issue, year) between gold hairlines. */
-export function infoBand(cells: [string, string][], top: number, accent: string) {
-  const width = 960, left = (W - width) / 2, cell = width / cells.length;
-  let out = `<path d="M${left} ${top}H${left + width}M${left} ${top + 108}H${left + width}" stroke="${GOLD}" stroke-opacity="0.8"/>`;
-  cells.forEach(([label, value], index) => {
-    const cx = left + cell * index + cell / 2;
-    if (index) out += `<path d="M${left + cell * index} ${top + 22}V${top + 86}" stroke="${GOLD}" stroke-opacity="0.45"/>`;
-    out += text(label, cx, top + 40, { font: 'sansBold', size: 16, tracking: 5 }, accent, 'middle');
-    out += text(value, cx, top + 88, { font: 'serifBold', size: fitSize(value, { font: 'serifBold', size: 42 }, cell - 30) }, WHITE, 'middle');
-  });
+/** Where the artwork ends: lower when there are no articles to list beneath it. */
+export const artBottom = (hasArticles: boolean) => (hasArticles ? 1050 : 1250);
+
+/** The artwork panel; an optional caption strip names a subject collection. */
+export function artPanel(theme: CoverTheme, seed: number, caption?: { label: string; title: string }, bottom = 1050) {
+  const height = bottom - 410;
+  let out = `<rect x="90" y="410" width="1020" height="${height}" fill="${theme.band}"/>${flowArt(90, 410, 1020, height, seed, theme.art, Math.round(1100 * height / 640))}`;
+  if (caption) {
+    out += `<rect x="90" y="${bottom - 125}" width="1020" height="125" fill="${theme.band}" fill-opacity="0.86"/>`;
+    out += text(caption.label, 122, bottom - 80, { font: 'sansBold', size: 17, tracking: 6 }, GOLD);
+    const style: TextStyle = { font: 'serifBold', size: fitSize(caption.title, { font: 'serifBold', size: 52 }, 956) };
+    out += text(caption.title, 120, bottom - 22, style, '#ffffff');
+  }
   return out;
 }
 
-/** Centred lines of small text, wrapped to the cover's measure. */
-export function paragraph(value: string, top: number, style: TextStyle, fill: string, maxLines = 3, width = 960, leading = 1.55) {
-  return wrap(value, style, width).slice(0, maxLines)
-    .map((line, index) => text(line, W / 2, top + index * style.size * leading, style, fill, 'middle')).join('');
+const siteHost = () => { try { return new URL(siteBase()).host; } catch { return ''; } };
+
+/** Author names typed in lower case are shown with capitals; others as entered. */
+function displayName(name: string) {
+  const value = name.replace(/\s+/g, ' ').trim();
+  return value === value.toLowerCase() ? value.replace(/(^|[\s-])(\p{L})/gu, (_m, gap: string, letter: string) => gap + letter.toUpperCase()) : value;
 }
 
-const footerCopy: Record<Language, string> = {
-  uz: 'OCHIQ KIRISH · CC BY 4.0',
-  en: 'OPEN ACCESS · CC BY 4.0',
-  ru: 'ОТКРЫТЫЙ ДОСТУП · CC BY 4.0',
-};
+/** "In this issue": as many articles as fit, then a count of the rest. */
+export function articleList(label: string, articles: CoverArticle[], lang: Language, fallback: { label: string; body: string }) {
+  const t = coverCopy(lang);
+  if (!articles.length) {
+    // Below the taller artwork: the scope, then a call for papers with the submission address.
+    const top = artBottom(false) + 68;
+    let out = text(fallback.label, 90, top, { font: 'sansBold', size: 17, tracking: 6 }, LABEL);
+    const body: TextStyle = { font: 'serif', size: 28 };
+    const lines = wrap(fallback.body, body, 1020).slice(0, 3);
+    lines.forEach((line, i) => { out += text(line, 90, top + 48 + i * 40, body, INK); });
+    const box = top + 48 + (lines.length - 1) * 40 + 24;
+    if (box + 64 <= 1536) {
+      out += `<rect x="90" y="${box}" width="1020" height="64" fill="none" stroke="${GOLD}" stroke-width="1.6"/>`;
+      out += text(t.open, 116, box + 41, { font: 'sansBold', size: 21 }, INK);
+      const host = siteHost();
+      if (host) out += text(`${host}/${lang}/submit`, 1084, box + 41, { font: 'sans', size: 19, tracking: 1 }, SEPIA, 'end');
+    }
+    return out;
+  }
+  let out = text(label, 90, 1118, { font: 'sansBold', size: 17, tracking: 6 }, LABEL);
+  const titleStyle: TextStyle = { font: 'serifBold', size: 25 };
+  let y = 1163, shown = 0;
+  for (const article of articles) {
+    const lines = wrap(article.title.replace(/\s+/g, ' ').trim(), titleStyle, 1020);
+    const kept = lines.length > 2 ? [...lines.slice(0, 1), `${lines[1].replace(/[\s,.;:–—-]+$/, '')}…`] : lines;
+    const needed = kept.length * 33 + 54;
+    if (y + needed > 1520 && shown) break;
+    kept.forEach((line, i) => { out += text(line, 90, y + i * 33, titleStyle, INK); });
+    y += kept.length * 33;
+    const authors = article.authors.map(displayName).join(', ');
+    out += text(authors, 90, y + 4, { font: 'sans', size: fitSize(authors, { font: 'sans', size: 20 }, 1020, 14) }, SEPIA);
+    y += 54;
+    out += `<path d="M90 ${y - 20}H1110" stroke="${RULE}"/>`;
+    shown++;
+  }
+  if (shown < articles.length) out += text(t.more(articles.length - shown), 90, Math.min(y + 8, 1528), { font: 'serifItalic', size: 21 }, SEPIA);
+  return out;
+}
 
-/** Publisher, access licence, address and ISSN. */
-export function footer(settings: Pick<JournalSettings, 'journal_name' | 'publisher' | 'issn_online' | 'issn_print'>, lang: Language, accent: string) {
+let sealUri = '';
+function seal() {
+  if (!sealUri) sealUri = `data:image/png;base64,${readFileSync(path.join(process.cwd(), 'public/images/agm-journal-seal-240.png')).toString('base64')}`;
+  return sealUri;
+}
+
+/** Seal, publisher and address on the left; access licence and a real ISSN on the right. */
+export function footer(settings: Pick<JournalSettings, 'journal_name' | 'publisher' | 'issn_online' | 'issn_print'>, lang: Language, band: string) {
   const publisher = (settings.publisher || settings.journal_name).slice(0, 90);
-  let host = '';
-  try { host = new URL(siteBase()).host; } catch { host = ''; }
-  const issn = settings.issn_online ? `ISSN ${settings.issn_online} (ONLINE)` : settings.issn_print ? `ISSN ${settings.issn_print}` : '';
-  let out = `<path d="M120 1532H1080" stroke="${GOLD}" stroke-opacity="0.8"/>`;
-  out += text(publisher, 120, 1584, { font: 'sansBold', size: fitSize(publisher, { font: 'sansBold', size: 23 }, 560) }, WHITE);
-  out += text(footerCopy[lang] || footerCopy.uz, 1080, 1584, { font: 'sansBold', size: 16, tracking: 4 }, GOLD, 'end');
-  if (host) out += text(host, 120, 1622, { font: 'sans', size: 17, tracking: 3 }, accent);
-  if (issn) out += text(issn, 1080, 1622, { font: 'sans', size: 16, tracking: 3 }, accent, 'end');
+  const host = siteHost();
+  const issn = settings.issn_online ? `ISSN ${settings.issn_online} (Online)` : settings.issn_print ? `ISSN ${settings.issn_print}` : '';
+  let out = `<path d="M90 1546H1110" stroke="${band}" stroke-width="2"/>`;
+  out += `<image href="${seal()}" x="90" y="1562" width="96" height="96"/>`;
+  out += text(publisher, 206, 1600, { font: 'sansBold', size: fitSize(publisher, { font: 'sansBold', size: 24 }, 560) }, INK);
+  if (host) out += text(host, 206, 1636, { font: 'sans', size: 20, tracking: 2 }, SEPIA);
+  out += text(coverCopy(lang).access, 1110, 1600, { font: 'sansBold', size: 17, tracking: 4 }, LABEL, 'end');
+  if (issn) out += text(issn, 1110, 1636, { font: 'sans', size: 18 }, SEPIA, 'end');
   return out;
 }

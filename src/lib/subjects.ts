@@ -14,6 +14,18 @@ export function matchesSubject(article: Article, subject: NonNullable<ReturnType
 }
 export function subjectLabel(id: string, lang: Language) { return findSubject(id)?.labels[lang]; }
 
+/** One-line scope of each field, shown on the home page and on subject covers. */
+const subjectScopes: Record<string, Record<Language, string>> = {
+  "natural-sciences": { uz: "Fizika, kimyo, matematika va atrof-muhit tadqiqotlari.", en: "Physics, chemistry, mathematics and environmental research.", ru: "Физика, химия, математика и исследования окружающей среды." },
+  "engineering-technology": { uz: "Hisoblash texnikasi, muhandislik va amaliy innovatsiyalar.", en: "Computing, engineering and applied innovation.", ru: "Вычислительная техника, инженерия и прикладные инновации." },
+  "medicine-life-sciences": { uz: "Biologiya, salomatlik va tibbiyot tadqiqotlari.", en: "Biology, health and medical research.", ru: "Биология, здоровье и медицинские исследования." },
+  "economics-business": { uz: "Iqtisodiy rivojlanish, moliya va boshqaruv.", en: "Economic development, finance and management.", ru: "Экономическое развитие, финансы и управление." },
+  "social-sciences": { uz: "Jamiyat, huquq va ijtimoiy jarayonlar.", en: "Society, law and social processes.", ru: "Общество, право и социальные процессы." },
+  "education-humanities": { uz: "Pedagogika, tilshunoslik, tarix va madaniyat.", en: "Education, linguistics, history and culture.", ru: "Образование, языкознание, история и культура." },
+  "multidisciplinary": { uz: "Fanlararo va yangi ilmiy sohalardagi tadqiqotlar.", en: "Multidisciplinary and emerging field research.", ru: "Исследования на стыке научных дисциплин." },
+};
+export function subjectScope(id: string, lang: Language) { return subjectScopes[id]?.[lang] || subjectScopes[id]?.uz || ''; }
+
 const normalize = (value: string) => value.toLowerCase().normalize('NFKC').replace(/[\u2018\u2019\u02bc\u02bb`']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 function termMatches(text: string, term: string) {
   const value = normalize(term);

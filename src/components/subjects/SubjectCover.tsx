@@ -20,7 +20,7 @@ export function SubjectCover({
   return (
     <Image
       className={styles.cover}
-      src={`/api/subjects/${subjectId}/cover?v=4${langParam}${issueParam}`}
+      src={`/api/subjects/${subjectId}/cover?v=5&w=480${langParam}${issueParam}`}
       alt={alt}
       width={1200}
       height={1697}

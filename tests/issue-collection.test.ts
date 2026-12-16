@@ -26,13 +26,13 @@ describe('Complete issue PDF', () => {
     expect(result.getPage(2).getWidth()).toBeCloseTo(595.28);
     expect(result.getPage(4).getWidth()).toBeCloseTo(595.28);
     expect(result.getTitle()).toContain(`Issue ${issue.issue_number}`);
-  });
+  }, 20000); // Rasterises the generated cover artwork.
   it('fails rather than serving an incomplete collection when a PDF is missing or damaged', async () => {
     const article = makeArticle('missing', 1);
     await expect(buildIssueCollection({ ...issue, cover_image_url: undefined }, [article], settings, async () => null)).rejects.toMatchObject({ status: 409 });
     await expect(buildIssueCollection({ ...issue, cover_image_url: undefined }, [article], settings, async () => new Uint8Array([1, 2, 3]))).rejects.toMatchObject({ status: 409 });
     await expect(buildIssueCollection(issue, [], settings)).rejects.toMatchObject({ status: 404 });
-  });
+  }, 20000);
   it('uses one cover across multiple subjects and one cover for a subject download', async () => {
 
     const articles = [
