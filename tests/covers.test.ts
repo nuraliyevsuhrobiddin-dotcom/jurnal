@@ -28,7 +28,7 @@ describe('Issue cover source', () => {
     // Admin uploads get a random id and stay as uploaded.
     expect(usesGeneratedCover({ id, cover_image_url: 'https://x.supabase.co/storage/v1/object/public/journal-covers/issues/0b8f2c1e-4d6a-4f3b-9a1c-2e5d7f9a1b3c.png' })).toBe(false);
     expect(usesGeneratedCover({ id, cover_image_url: 'https://cdn.example.org/cover.jpg' })).toBe(false);
-    expect(issueCoverSrc({ id, cover_image_url: undefined }, 'en')).toBe(`/api/issues/${id}/cover?lang=en&w=480&v=5`);
+    expect(issueCoverSrc({ id, cover_image_url: undefined }, 'en')).toBe(`/api/issues/${id}/cover?lang=en&w=480&v=6`);
     expect(issueCoverSrc({ id, cover_image_url: undefined }, 'uz', 1200)).toContain('&w=1200&');
     expect(issueCoverSrc({ id, cover_image_url: ' https://cdn.example.org/cover.jpg ' }, 'uz')).toBe('https://cdn.example.org/cover.jpg');
   });

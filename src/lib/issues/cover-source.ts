@@ -2,7 +2,7 @@ import type { Issue, Language } from '@/types/journal';
 
 export const DEFAULT_ISSUE_COVER = '/images/issue-cover-default.svg';
 /** Bump when the generated cover design changes, so browsers fetch the new one. */
-export const COVER_VERSION = 5;
+export const COVER_VERSION = 6;
 
 /**
  * True when an issue shows the journal's generated cover rather than uploaded
