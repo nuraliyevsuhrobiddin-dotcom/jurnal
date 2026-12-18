@@ -1,17 +1,4 @@
 import sharp from 'sharp';
-import type { Article } from '@/types/journal';
-import { resolveSubjectId } from '@/lib/subjects';
-import { orderIssueArticles } from './article-order';
-import type { CoverArticle } from './cover-kit';
-
-/** Published articles of an issue (optionally one field) in page order, as cover lines. */
-export function coverArticles(articles: Article[], subjectId?: string): CoverArticle[] {
-  return orderIssueArticles(articles.filter(article => article.status === 'published' && (!subjectId || resolveSubjectId(article) === subjectId)))
-    .map(article => ({
-      title: article[`title_${article.original_language}`] || article.title_uz,
-      authors: [...(article.authors || [])].sort((a, b) => a.order_index - b.order_index).map(author => author.full_name),
-    }));
-}
 
 export const COVER_WIDTHS = [320, 480, 720, 1200] as const;
 export function coverWidth(value: string | null) {
@@ -20,8 +7,8 @@ export function coverWidth(value: string | null) {
 }
 
 /**
- * The cover artwork has thousands of strokes, too heavy to send as SVG; it is
- * rasterised once per size and cached by the CDN for an hour.
+ * Covers are rasterised once per size (a photograph plus outlined text is too
+ * heavy to send as SVG) and cached by the CDN for an hour.
  */
 export async function coverImageResponse(svg: string, width: number) {
   const image = await sharp(Buffer.from(svg)).resize(width).webp({ quality: 84 }).toBuffer();

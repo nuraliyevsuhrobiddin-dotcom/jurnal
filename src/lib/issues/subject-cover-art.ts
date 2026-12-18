@@ -1,6 +1,6 @@
 import type { Issue, JournalSettings, Language } from '@/types/journal';
 import { findSubject, subjectScope } from '@/lib/subjects';
-import { articleList, artBottom, artPanel, coverCopy, coverPhotos, footer, masthead, paper, type CoverArticle, type CoverTheme } from './cover-kit';
+import { artPanel, coverCopy, coverNotes, coverPhotos, footer, masthead, paper, type CoverTheme } from './cover-kit';
 
 // Each field has its own band colour; its photograph shares the subject's id.
 const themes: Record<string, CoverTheme> = {
@@ -16,15 +16,14 @@ const themes: Record<string, CoverTheme> = {
 const defaultTitle: Record<Language, string> = { uz: 'Ko‘p tarmoqli tadqiqotlar', en: 'Multidisciplinary research', ru: 'Междисциплинарные исследования' };
 
 /**
- * Subject-collection cover: the same classic layout, with the field's colours,
- * its name over the artwork and the field's articles in the issue.
+ * Subject-collection cover: the same classic layout, with the field's colour,
+ * photograph and name, its scope and a call for papers.
  */
 export function subjectCoverSvg(
   subjectId: string,
   issue: Issue | undefined,
   settings: Pick<JournalSettings, 'journal_name' | 'publisher' | 'issn_online' | 'issn_print'>,
   lang: Language = 'uz',
-  articles: CoverArticle[] = [],
 ): string {
   const subject = findSubject(subjectId);
   const theme = themes[subject?.id || ''] || themes.multidisciplinary;
@@ -35,8 +34,8 @@ export function subjectCoverSvg(
   const photo = subject && coverPhotos.includes(subject.id) ? subject.id : 'multidisciplinary';
   return `${paper(`${settings.journal_name} — ${title}`)}
 ${masthead(settings, lang, theme.band, edition, year)}
-${artPanel(theme, photo, lang, { label: t.collection, title }, artBottom(articles.length > 0))}
-${articleList(t.inCollection, articles, lang, { label: t.scope, body: subjectScope(subject?.id || 'multidisciplinary', lang) })}
+${artPanel(theme, photo, lang, { label: t.collection, title })}
+${coverNotes(t.scope, subjectScope(subject?.id || 'multidisciplinary', lang), lang)}
 ${footer(settings, lang, theme.band)}
 </svg>`;
 }

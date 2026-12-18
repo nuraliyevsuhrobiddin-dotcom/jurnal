@@ -11,30 +11,29 @@ import { fitSize, measure, text, wrap, type TextStyle } from './vector-text';
 
 export const W = 1200, H = 1697;
 export const GOLD = '#c9a45c';
-const PAPER = '#f7f3ea', INK = '#14263a', SEPIA = '#6a5a3a', LABEL = '#8a6a2c', RULE = '#d8cdb6';
+const PAPER = '#f7f3ea', INK = '#14263a', SEPIA = '#6a5a3a', LABEL = '#8a6a2c';
 
-export interface CoverArticle { title: string; authors: string[] }
 export interface CoverTheme { band: string }
 
 const copy: Record<Language, {
   eyebrow: string; tagline: string; edition: (volume: number, issue: number) => string;
-  inIssue: string; inCollection: string; collection: string; more: (count: number) => string;
+  collection: string;
   fields: string; scope: string; open: string; access: string; photo: string;
 }> = {
   uz: {
     eyebrow: 'XALQARO KO‘P TARMOQLI ILMIY JURNAL', tagline: 'Ilmiy tadqiqotlar · Tahlil · Kashfiyotlar',
-    edition: (v, n) => `JILD ${v} · SON ${n}`, inIssue: 'USHBU SONDA', inCollection: 'USHBU TO‘PLAMDA', collection: 'MAVZULI TO‘PLAM',
-    more: count => `va yana ${count} ta maqola`, fields: 'FAN YO‘NALISHLARI', scope: 'YO‘NALISH DOIRASI', open: 'Maqolalar qabul qilinmoqda', access: 'OCHIQ KIRISH · CC BY 4.0', photo: 'Surat',
+    edition: (v, n) => `JILD ${v} · SON ${n}`, collection: 'MAVZULI TO‘PLAM',
+    fields: 'FAN YO‘NALISHLARI', scope: 'YO‘NALISH DOIRASI', open: 'Maqolalar qabul qilinmoqda', access: 'OCHIQ KIRISH · CC BY 4.0', photo: 'Surat',
   },
   en: {
     eyebrow: 'INTERNATIONAL MULTIDISCIPLINARY SCIENTIFIC JOURNAL', tagline: 'Research · Analysis · Discovery',
-    edition: (v, n) => `VOLUME ${v} · ISSUE ${n}`, inIssue: 'IN THIS ISSUE', inCollection: 'IN THIS COLLECTION', collection: 'SUBJECT COLLECTION',
-    more: count => `and ${count} more article${count === 1 ? '' : 's'}`, fields: 'RESEARCH FIELDS', scope: 'SCOPE', open: 'Submissions are open', access: 'OPEN ACCESS · CC BY 4.0', photo: 'Image',
+    edition: (v, n) => `VOLUME ${v} · ISSUE ${n}`, collection: 'SUBJECT COLLECTION',
+    fields: 'RESEARCH FIELDS', scope: 'SCOPE', open: 'Submissions are open', access: 'OPEN ACCESS · CC BY 4.0', photo: 'Image',
   },
   ru: {
     eyebrow: 'МЕЖДУНАРОДНЫЙ МЕЖДИСЦИПЛИНАРНЫЙ НАУЧНЫЙ ЖУРНАЛ', tagline: 'Исследования · Анализ · Открытия',
-    edition: (v, n) => `ТОМ ${v} · ВЫПУСК ${n}`, inIssue: 'В ЭТОМ ВЫПУСКЕ', inCollection: 'В ЭТОЙ КОЛЛЕКЦИИ', collection: 'ТЕМАТИЧЕСКАЯ КОЛЛЕКЦИЯ',
-    more: count => `и ещё статей: ${count}`, fields: 'НАУЧНЫЕ НАПРАВЛЕНИЯ', scope: 'ТЕМАТИКА', open: 'Приём статей открыт', access: 'ОТКРЫТЫЙ ДОСТУП · CC BY 4.0', photo: 'Фото',
+    edition: (v, n) => `ТОМ ${v} · ВЫПУСК ${n}`, collection: 'ТЕМАТИЧЕСКАЯ КОЛЛЕКЦИЯ',
+    fields: 'НАУЧНЫЕ НАПРАВЛЕНИЯ', scope: 'ТЕМАТИКА', open: 'Приём статей открыт', access: 'ОТКРЫТЫЙ ДОСТУП · CC BY 4.0', photo: 'Фото',
   },
 };
 export const coverCopy = (lang: Language) => copy[lang] || copy.uz;
@@ -92,11 +91,11 @@ export function masthead(settings: Pick<JournalSettings, 'journal_name'>, lang: 
   return out;
 }
 
-/** Where the artwork ends: lower when there are no articles to list beneath it. */
-export const artBottom = (hasArticles: boolean) => (hasArticles ? 1050 : 1250);
+/** Where the photograph ends; the journal notes sit beneath it. */
+const PHOTO_BOTTOM = 1250;
 
 /** The photograph panel with its credit; an optional caption strip names a subject collection. */
-export function artPanel(theme: CoverTheme, photo: string, lang: Language, caption?: { label: string; title: string }, bottom = 1050) {
+export function artPanel(theme: CoverTheme, photo: string, lang: Language, caption?: { label: string; title: string }, bottom = PHOTO_BOTTOM) {
   const height = bottom - 410;
   const name = photoCredits[photo] ? photo : 'issue';
   let out = `<rect x="90" y="410" width="1020" height="${height}" fill="${theme.band}"/>`;
@@ -114,48 +113,24 @@ export function artPanel(theme: CoverTheme, photo: string, lang: Language, capti
 
 const siteHost = () => { try { return new URL(siteBase()).host; } catch { return ''; } };
 
-/** Author names typed in lower case are shown with capitals; others as entered. */
-function displayName(name: string) {
-  const value = name.replace(/\s+/g, ' ').trim();
-  return value === value.toLowerCase() ? value.replace(/(^|[\s-])(\p{L})/gu, (_m, gap: string, letter: string) => gap + letter.toUpperCase()) : value;
-}
-
-/** "In this issue": as many articles as fit, then a count of the rest. */
-export function articleList(label: string, articles: CoverArticle[], lang: Language, fallback: { label: string; body: string }) {
-  const t = coverCopy(lang);
-  if (!articles.length) {
-    // Below the taller artwork: the scope, then a call for papers with the submission address.
-    const top = artBottom(false) + 68;
-    let out = text(fallback.label, 90, top, { font: 'sansBold', size: 17, tracking: 6 }, LABEL);
-    const body: TextStyle = { font: 'serif', size: 28 };
-    const lines = wrap(fallback.body, body, 1020).slice(0, 3);
-    lines.forEach((line, i) => { out += text(line, 90, top + 48 + i * 40, body, INK); });
-    const box = top + 48 + (lines.length - 1) * 40 + 24;
-    if (box + 64 <= 1536) {
-      out += `<rect x="90" y="${box}" width="1020" height="64" fill="none" stroke="${GOLD}" stroke-width="1.6"/>`;
-      out += text(t.open, 116, box + 41, { font: 'sansBold', size: 21 }, INK);
-      const host = siteHost();
-      if (host) out += text(`${host}/${lang}/submit`, 1084, box + 41, { font: 'sans', size: 19, tracking: 1 }, SEPIA, 'end');
-    }
-    return out;
+/**
+ * Journal notes beneath the photograph: a heading and short text (research
+ * fields or a field's scope), then a call for papers with the submission
+ * address. Covers carry journal information only, never individual articles.
+ */
+export function coverNotes(label: string, body: string, lang: Language) {
+  const top = PHOTO_BOTTOM + 68;
+  let out = text(label, 90, top, { font: 'sansBold', size: 17, tracking: 6 }, LABEL);
+  const style: TextStyle = { font: 'serif', size: 28 };
+  const lines = wrap(body, style, 1020).slice(0, 3);
+  lines.forEach((line, i) => { out += text(line, 90, top + 48 + i * 40, style, INK); });
+  const box = top + 48 + (lines.length - 1) * 40 + 24;
+  if (box + 64 <= 1536) {
+    out += `<rect x="90" y="${box}" width="1020" height="64" fill="none" stroke="${GOLD}" stroke-width="1.6"/>`;
+    out += text(coverCopy(lang).open, 116, box + 41, { font: 'sansBold', size: 21 }, INK);
+    const host = siteHost();
+    if (host) out += text(`${host}/${lang}/submit`, 1084, box + 41, { font: 'sans', size: 19, tracking: 1 }, SEPIA, 'end');
   }
-  let out = text(label, 90, 1118, { font: 'sansBold', size: 17, tracking: 6 }, LABEL);
-  const titleStyle: TextStyle = { font: 'serifBold', size: 25 };
-  let y = 1163, shown = 0;
-  for (const article of articles) {
-    const lines = wrap(article.title.replace(/\s+/g, ' ').trim(), titleStyle, 1020);
-    const kept = lines.length > 2 ? [...lines.slice(0, 1), `${lines[1].replace(/[\s,.;:–—-]+$/, '')}…`] : lines;
-    const needed = kept.length * 33 + 54;
-    if (y + needed > 1520 && shown) break;
-    kept.forEach((line, i) => { out += text(line, 90, y + i * 33, titleStyle, INK); });
-    y += kept.length * 33;
-    const authors = article.authors.map(displayName).join(', ');
-    out += text(authors, 90, y + 4, { font: 'sans', size: fitSize(authors, { font: 'sans', size: 20 }, 1020, 14) }, SEPIA);
-    y += 54;
-    out += `<path d="M90 ${y - 20}H1110" stroke="${RULE}"/>`;
-    shown++;
-  }
-  if (shown < articles.length) out += text(t.more(articles.length - shown), 90, Math.min(y + 8, 1528), { font: 'serifItalic', size: 21 }, SEPIA);
   return out;
 }
 
