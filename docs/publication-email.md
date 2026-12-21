@@ -53,6 +53,23 @@ ushbu jurnal uchun `agmjoural.editorial@gmail.com` manzilini ishlatadi.
 Sayt serverini qayta ishga tushiring; hosting uchun o‘sha parametrlarni hosting
 environment sozlamalariga ham kiriting. Yordamchi 30 daqiqadan so‘ng yopiladi.
 
+### Gmail avtojavobi (nashr narxi)
+
+Jurnal pochtasiga yozgan har bir odamga Gmail’ning o‘zi inglizcha avtojavob
+yuboradi: xat olingani, yuborish bepulligi, nashr narxi (300 000 so‘m, taxminan
+25 AQSH dollari) va obuna bo‘lgan hamkor tashkilotlar uchun chegirma (chegirma
+miqdorini har bir hamkor tashkilot o‘zi belgilaydi). Gmail bir odamga ko‘pi bilan
+4 kunda bir marta javob beradi; spam va tarqatma ro‘yxatlarga javob bermaydi.
+
+Matn `scripts/gmail-auto-reply.txt` faylida (birinchi qator — `Subject: ...`,
+keyin bo‘sh qator va xat matni). Narx yoki matn o‘zgarsa, faylni tahrirlab,
+`node scripts/connect-gmail.mjs --auto-reply` ni ishga tushiring,
+`http://localhost:53682` ni oching va jurnal hisobi bilan ruxsat bering. Bu rejim
+faqat `gmail.settings.basic` ruxsatini bir soatlik token bilan so‘raydi, hech
+narsa saqlamaydi va sayt xat yuborishda ishlatadigan `GMAIL_REFRESH_TOKEN` ga
+tegmaydi. Boshqa Google hisobi tanlansa, hech narsa o‘zgartirilmaydi.
+O‘chirish: Gmail → Settings → General → Vacation responder → off.
+
 ### OAuth Playground orqali qo‘lda ulanish
 
 Google Cloud loyihasida Gmail API ni yoqing, OAuth consent screen va OAuth
