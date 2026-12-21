@@ -74,6 +74,8 @@ async function enableAutoReply(token) {
   });
   const current = await gmailSettings(token, 'vacation');
   if (!current.enableAutoReply) throw new Error('Gmail auto-reply was not confirmed');
+  const state = item => JSON.stringify({ enabled: Boolean(item.enableAutoReply), contactsOnly: Boolean(item.restrictToContacts), domainOnly: Boolean(item.restrictToDomain), start: item.startTime ? new Date(Number(item.startTime)).toISOString() : null, end: item.endTime ? new Date(Number(item.endTime)).toISOString() : null });
+  console.log(`Auto-reply before: ${state(previous)}; after: ${state(current)}`);
   return { replacedPrevious: Boolean(previous.enableAutoReply) };
 }
 
