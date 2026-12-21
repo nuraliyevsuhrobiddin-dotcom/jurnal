@@ -1,5 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server';
-import { queueNotification, deliverNotification } from '@/lib/notifications';
+import { queueNotification, queueNotificationOnce, deliverNotification } from '@/lib/notifications';
+import { FEE_REPLY_BODY, FEE_REPLY_SUBJECT, feeReplyKey } from '@/lib/fee-auto-reply';
 import { getJournalSettings } from '@/lib/db';
 import { boundedBody, BodyLimitError } from '@/lib/bounded-body';
 import { z } from 'zod';
@@ -31,11 +32,22 @@ export async function POST(request: NextRequest) {
       journalStore.contactMessages.unshift(message);
       journalStore.persist();
     }
+    let journalEmail = '';
     try {
       const settings = await getJournalSettings();
+      journalEmail = (settings.contact_email || '').trim().toLowerCase();
       const notification = await queueNotification({ recipient: settings.contact_email, subject: 'AGM Journal — yangi murojaat', body: `From: ${message.name} <${message.email}>\n\n${message.message}\n\nReference: ${message.id}` });
       after(async () => { await deliverNotification(notification); });
     } catch (error) { console.error('Contact notification queue failed:', error); }
+    // Automatic reply to the sender with the publication fee. Fixed text only (nothing
+    // from the form is echoed), and at most once per address every 4 days, so the form
+    // cannot be used to send arbitrary or repeated mail to someone else.
+    try {
+      if (message.email.toLowerCase() !== journalEmail) {
+        const reply = await queueNotificationOnce(feeReplyKey(message.email), { recipient: message.email, subject: FEE_REPLY_SUBJECT, body: FEE_REPLY_BODY });
+        if (reply) after(async () => { await deliverNotification(reply); });
+      }
+    } catch (error) { console.error('Contact auto-reply queue failed:', error); }
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
     if (error instanceof BodyLimitError) return NextResponse.json({ error: 'Message too large' }, { status: 413 });

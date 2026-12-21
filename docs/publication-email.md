@@ -61,8 +61,16 @@ yuboradi: xat olingani, yuborish bepulligi, nashr narxi (300 000 so‘m, taxmina
 miqdorini har bir hamkor tashkilot o‘zi belgilaydi). Gmail bir odamga ko‘pi bilan
 4 kunda bir marta javob beradi; spam va tarqatma ro‘yxatlarga javob bermaydi.
 
-Matn `scripts/gmail-auto-reply.txt` faylida (birinchi qator — `Subject: ...`,
-keyin bo‘sh qator va xat matni). Narx yoki matn o‘zgarsa, faylni tahrirlab,
+Saytdagi aloqa formasi orqali yozganlarga ham sayt shu matnni yuboradi
+(`src/app/api/contact/route.ts`): Gmail avtojavobi bunga yetib bormaydi, chunki
+forma xabari jurnal pochtasidan jurnal pochtasining o‘ziga keladi. Javob qat’iy
+matn bo‘lib, formadagi hech narsa unga qo‘shilmaydi, bir manzilga 4 kunda ko‘pi
+bilan bir marta boradi va jurnalning o‘z manziliga yuborilmaydi.
+
+Matn ikki joyda: `scripts/gmail-auto-reply.txt` (Gmail uchun; birinchi qator —
+`Subject: ...`, keyin bo‘sh qator va xat matni) va `src/lib/fee-auto-reply.ts`
+(sayt uchun). `tests/contact.test.ts` ikkalasi bir xil ekanini tekshiradi, shuning
+uchun matnni ikkala faylda birga o‘zgartiring. Narx yoki matn o‘zgarsa, fayllarni tahrirlab,
 `node scripts/connect-gmail.mjs --auto-reply` ni ishga tushiring,
 `http://localhost:53682` ni oching va jurnal hisobi bilan ruxsat bering. Bu rejim
 faqat `gmail.settings.basic` ruxsatini bir soatlik token bilan so‘raydi, hech
