@@ -1,6 +1,6 @@
 # AGM Atlas publication design
 
-`AGM_ATLAS_1` is the journal's article cover and running-page identity. A navy
+`AGM_ATLAS_2` is the journal's article cover and running-page identity. A navy
 masthead, warm paper, gold rules and a discipline accent distinguish the cover
 from the full text. The existing journal seal is used throughout. A stable
 decorative weave varies by article ID and discipline; it is not a chart of data.
@@ -19,7 +19,7 @@ conversion pipeline. The design cannot convert unsupported Word objects.
 `AGM_BODY_PAGES:n` records the journal page count. `AGM_COVER_PAGES:n` records
 physical cover pages; these do not consume the journal's body page range. The
 full PDF carries `AGM_FULL_ARTICLE_V2` for existing workflow compatibility and
-`AGM_ATLAS_1` for design idempotency. Repeated downloads do not nest covers.
+`AGM_ATLAS_2` for design idempotency. Repeated downloads do not nest covers.
 `AGM_COVER_HASH` fingerprints visible metadata so title, issue or publication-date
 edits refresh the cover without rewriting the body. View/download counters are
 excluded and do not trigger regeneration.

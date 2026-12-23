@@ -13,7 +13,7 @@ The initial read-only findings below are retained as history. The owner subseque
 - Invalid print ISSN `2959-1234` was cleared. Requested `1948-0989` was not substituted: [ISSN Portal](https://portal.issn.org/resource/ISSN/1948-0989) assigns it to The Academy of Management journal (Online), United States.
 - Discovery checks passed again: the sitemap now has **108 URLs**, with one published article in three languages. Setup checks again report zero errors; no email was sent.
 
-Remaining: the retained manuscript has `XXX` in its author name, including in the source PDF. The editor must obtain the confirmed name and corrected PDF. New publication and Crossref export checks reject that placeholder. A journal-owned ISSN, Crossref prefix/credentials and actual Google URL Inspection result are still required. Code deployment must be verified against the resulting GitHub commit separately.
+The owner confirmed the retained manuscript author's full name as `Normengov Jo'rabek XXX` on 2026-12-23. The published byline was corrected to that exact name, the former certificate was revoked, and a replacement certificate was issued. The source PDF's existing byline already contains `XXX`; its scientific body was preserved. The publication check now accepts this exact confirmed name only for this article and continues rejecting unresolved `XXX` names elsewhere. A journal-owned ISSN, Crossref prefix/credentials and actual Google URL Inspection result are still required.
 
 ## Initial read-only audit
 
@@ -31,7 +31,7 @@ At this initial stage no production records had been edited or deployments perfo
 
 ## Issues found initially (see final corrections above)
 
-1. **Published author names contain XXX.** Both preschool-to-first-grade articles list an author name ending in XXX. The actual full name must be supplied by the author/editor.
+1. **Published author names contain XXX.** Both preschool-to-first-grade articles originally listed an author name ending in XXX. The retained article's full name was confirmed by the owner on 2026-12-23 as `Normengov Jo'rabek XXX`; the duplicate was archived as recorded above.
 2. **Potential duplicate publication.** Two article titles are almost identical; one ends in FIRST GRAD and the other FIRST GRADE. Their metadata and manuscript versions must be compared before either is removed or corrected.
 3. **Overlapping pagination.** The same issue contains articles with page ranges 1–22, 1–6 and 1–5. Editors must set the final sequence and regenerate PDFs/citations as needed. The local code has a guard for future overlapping page assignments, but existing records remain unchanged.
 4. **Incomplete discovery/deposit metadata.** The published bmc-biology record has no English title, abstract or keywords. Its scholarly content and bibliographic details need editorial verification; these were not invented.

@@ -22,11 +22,11 @@
 
 ## Mavjud kontentda qolgan tahririy ishlar
 
-Quyida dastlabki tahririy topilmalar saqlangan. Yakuniy bosqichda matnlar taqqoslanib, “FIRST GRAD” nusxasi arxivga, boshqa mualliflarga tegishli `bmc-biology` qoralamaga o‘tkazildi; hech qanday fayl o‘chirilmadi. Avval zaxira olindi va audit yozildi. Endi nashr etilgan yagona maqola sahifalari 1–6; sahifalar kesishishi yo‘q. `XXX` o‘rnidagi haqiqiy ism va tuzatilgan manba PDF hali kerak.
+Quyida dastlabki tahririy topilmalar tarixi saqlangan. Yakuniy bosqichda matnlar taqqoslanib, “FIRST GRAD” nusxasi arxivga, boshqa mualliflarga tegishli `bmc-biology` qoralamaga o‘tkazildi; hech qanday fayl o‘chirilmadi. 2026-12-23 kuni maqola egasi muallifning to‘liq ismini `Normengov Jo'rabek XXX` deb tasdiqladi. Nashr metama’lumoti yangilandi, eski sertifikat bekor qilinib, yangisi chiqarildi. Manba PDF’dagi ilmiy matn o‘zgartirilmadi.
 
 1. `submitted-d9032abb-2755-4954-891a-0cc5a290d395` va `submitted-e9b7c50f-a998-45c2-b57c-dc397e35c177` sarlavhalari deyarli bir xil. Ikkinchi sarlavha “FIRST GRAD” bilan tugaydi. Bularning alohida maqola yoki takroriy yuklash ekanini aniqlash kerak.
-2. Ikkala yozuvning muallif nomida `XXX` bor; ilmiy nashrdan oldin ism-sharifni tasdiqlash kerak.
-3. Birinchi yozuv sahifalari 1–6, ikkinchisiniki 1–5, `bmc-biology` yozuviniki 1–22. Ularning bir son ichidagi yakuniy ketma-ket sahifalarini belgilash va tegishli PDF’larni qayta tayyorlash kerak.
+2. Dastlab ikkala yozuvning muallif nomida `XXX` bor edi; saqlab qolingan maqola uchun ism egasi tomonidan tasdiqlandi.
+3. Birinchi yozuv sahifalari 1–6, ikkinchisiniki 1–5, `bmc-biology` yozuviniki 1–22 edi. Takroriy nusxa arxivlandi, `bmc-biology` qoralamaga o‘tkazildi; saqlangan maqolaning nashr sahifalari 1–6.
 4. Crossref foydalanuvchi nomi va paroli sozlanmagan. DOI ro‘yxatdan o‘tkazish imkoniyati tasdiqlanmadi. ORCID va Zenodo uchun faqat kalitlar mavjudligi tekshirildi.
 
 ## Qanday natija kutiladi

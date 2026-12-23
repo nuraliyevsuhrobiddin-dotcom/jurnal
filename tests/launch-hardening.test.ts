@@ -13,6 +13,7 @@ import { journalStore } from '@/lib/data-store';
 import { distinctEditorialMembers } from '@/lib/editorial-members';
 import { queueNotification, listNotifications, deliverNotification } from '@/lib/notifications';
 import { getArticlePage } from '@/lib/article-page';
+import { internationalMetadataGaps } from '@/lib/international-metadata';
 
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: vi.fn(() => null), isServerSupabaseConfigured: false }));
 vi.mock('@/lib/pdf/storage', () => ({ readArticlePdf: vi.fn() }));
@@ -81,6 +82,11 @@ describe('Publication readiness', () => {
   });
   it('blocks unresolved placeholder author names before publishing', async () => {
     await expect(assertPublicationReady({ ...article, authors: article.authors!.map(author => ({ ...author, full_name: 'Normengov Jorabek XXX' })) })).rejects.toThrow('tasdiqlangan');
+  });
+  it('accepts the owner-confirmed full name containing XXX for the matching published article', () => {
+    const confirmed = { ...article, slug: 'submitted-3c6c3d3c-c683-4233-a872-5b794d746717', authors: article.authors!.map(author => ({ ...author, full_name: "Normengov Jo'rabek XXX" })) };
+    expect(internationalMetadataGaps(confirmed)).not.toContain('Muallifning tasdiqlangan to‘liq ismi (XXX o‘rniga)');
+    expect(internationalMetadataGaps({ ...confirmed, slug: 'another-article' })).toContain('Muallifning tasdiqlangan to‘liq ismi (XXX o‘rniga)');
   });
   it('rejects missing issue, author metadata, and stored manuscript', async () => {
     await expect(assertPublicationReady({ ...article, issue_id: undefined })).rejects.toThrow();
