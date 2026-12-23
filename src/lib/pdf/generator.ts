@@ -282,7 +282,9 @@ export async function generatePublicationCoverPdf(article: Article, settings: Jo
     const footer = `${article.license}  ·  ${siteUrlForPdf(article)}`;
     sheet.drawText(footer, { x: M, y: 28, size: fitFont(footer, fontRegular, 6.5, W - M * 2 - 40), font: fontRegular, color: muted });
     addPublicationLink(doc, sheet, siteUrlForPdf(article), M, 25, W - M * 2 - 40, 11);
-    sheet.drawText(`${index + 1} / ${doc.getPageCount()}`, { x: W - M - 30, y: 28, size: 6.5, font: fontRegular, color: muted });
+    const coverName = language === 'uz' ? 'MUQOVA' : language === 'ru' ? 'ОБЛОЖКА' : 'COVER';
+    const coverPage = `${coverName} ${index + 1} / ${doc.getPageCount()}`;
+    sheet.drawText(coverPage, { x: W - M - fontRegular.widthOfTextAtSize(coverPage, 6.5), y: 28, size: 6.5, font: fontRegular, color: muted });
   });
   doc.setTitle(title); doc.setAuthor(authorsText); doc.setSubject(issue); doc.setCreator(settings.journal_name); doc.setLanguage(language); doc.setKeywords(['AGM_METADATA_ONLY']);
   return doc.save();

@@ -7,7 +7,7 @@ import type { Article, JournalSettings } from '@/types/journal';
 import { resolveSubjectId } from '@/lib/subjects';
 import { DEFAULT_SITE_URL } from '@/lib/site-url';
 
-export const PUBLICATION_DESIGN = 'AGM_ATLAS_1';
+export const PUBLICATION_DESIGN = 'AGM_ATLAS_2';
 /**
  * Marks a publication PDF built from its original manuscript by the current
  * conversion code. Delivery serves such files as stored instead of rebuilding

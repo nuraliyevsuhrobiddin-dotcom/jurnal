@@ -33,7 +33,8 @@ export function IssueSubjectSections({ articles, issue, lang, releasedSubjectIds
           </div>
         </div>
       </div>
-      {released && <div className={styles.articles}>{papers.map(article => <ArticleCard key={article.id} article={article} lang={lang} />)}</div>}
+      {/* Articles are listed as soon as they are published; only the collection PDF waits for the threshold. */}
+      <div className={styles.articles}>{papers.map(article => <ArticleCard key={article.id} article={article} lang={lang} />)}</div>
     </section>;
   })}</div>;
 }

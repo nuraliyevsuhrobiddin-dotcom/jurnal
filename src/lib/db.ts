@@ -1,6 +1,5 @@
 import { journalStore } from './data-store';
 import { auditContext } from './audit-context';
-import { catalogArticles } from './issues/collection-policy';
 import { isPublicArticle } from './publication-state';
 import { rememberLocalReleases } from './issues/collections';
 import { archiveLocalVersion } from './article-versions';
@@ -102,20 +101,9 @@ export async function getPublishedArticles(params?: {
   return results;
 }
 
+/** Catalog listing: every published article, newest first (no collection threshold). */
 export async function getCatalogArticles(params?: { query?: string; issueId?: string; limit?: number }): Promise<Article[]> {
-  const client = createServerClient();
-  if (client) {
-    const { data, error } = await client.rpc('catalog_article_page', { search_query: params?.query || '', selected_issue: params?.issueId || null, selected_subject: null, page_number: 1, page_size: params?.limit || 12 });
-    if (error) throw new Error('Katalog uchun 015 migratsiyasini qo‘llang.');
-    return (data.items as Article[]).map(normalizeRemoteArticle);
-  }
-  // Count complete issue/subject groups before applying search or pagination.
-  const published = await getPublishedArticles({ issueId: params?.issueId });
-  rememberLocalReleases(published);
-  journalStore.persist();
-  let articles = catalogArticles(published, journalStore.collectionReleases);
-  if (params?.query) articles = articles.filter(article => matchesArticle(article, params.query!));
-  return params?.limit ? articles.slice(0, params.limit) : articles;
+  return getPublishedArticles(params);
 }
 
 export async function getArticleBySlug(slug: string): Promise<Article | null> {

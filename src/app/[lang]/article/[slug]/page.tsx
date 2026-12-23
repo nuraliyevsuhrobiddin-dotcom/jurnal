@@ -41,6 +41,8 @@ export default async function ArticleDetailPage({ params }: { params: Promise<{ 
   const keywords = currentLang === 'en' && article.keywords_en?.length ? article.keywords_en : currentLang === 'ru' && article.keywords_ru?.length ? article.keywords_ru : article.keywords_uz || [];
   const pages = article.page_first != null ? (article.page_last != null && article.page_last !== article.page_first ? `${article.page_first}–${article.page_last}` : `${article.page_first}`) : text.pending;
   const articleId = `AGM-${article.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+  const printIssn = settings.issn_print?.replace(/[^0-9x]/gi, '').toUpperCase();
+  const onlineIssn = settings.issn_online?.replace(/[^0-9x]/gi, '').toUpperCase();
   const jsonLd = generateArticleJsonLd(article, settings, currentLang);
 
   return (
@@ -53,7 +55,7 @@ export default async function ArticleDetailPage({ params }: { params: Promise<{ 
       </nav>
       <header className={styles.masthead}>
         <div><p className={styles.eyebrow}>{settings.publisher}</p><Link href={`/${currentLang}`} className={styles.journalName}>{settings.journal_name}</Link></div>
-        <div className={styles.journalIdentifiers}>{isValidIssn(settings.issn_online) && <span>eISSN {settings.issn_online}</span>}{isValidIssn(settings.issn_print) && <span>ISSN {settings.issn_print}</span>}</div>
+        <div className={styles.journalIdentifiers}>{isValidIssn(settings.issn_online) && <span>eISSN {settings.issn_online}</span>}{isValidIssn(settings.issn_print) && printIssn !== onlineIssn && <span>ISSN {settings.issn_print}</span>}</div>
       </header>
       <div className={styles.issueStrip}>
         <span>{article.issue ? `${text.volume} ${article.issue.volume} · ${text.issue} ${article.issue.issue_number} · ${article.issue.year}` : `${text.issue}: ${text.pending}`}</span>

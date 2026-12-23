@@ -1,7 +1,7 @@
 import { policyIds, policySources, type PolicyContent, type PolicyDocument, type PolicyId, type PolicySection } from '../types/policies';
 import type { Language } from '../types/journal';
 import { manuscriptStandardCopy, publicationStandardCopy } from './manuscript-standard';
-import { collectionVisibilityMessage } from './issues/collection-policy';
+import { collectionPolicyMessage } from './issues/collection-policy';
 
 type Entry = { title: string; summary: string; sections: [string, string][]; sources: (keyof typeof policySources)[] };
 
@@ -524,8 +524,8 @@ function buildDocument(id: PolicyId, entry: Entry, lang: Language): PolicyDocume
     ? [[lang === 'uz' ? 'Tayyor nashr formati' : lang === 'ru' ? 'Оформление публикации' : 'Publication formatting', publicationStandardCopy[lang]]]
     : [];
   if (id === 'journal-charter') publication.push([
-    lang === 'uz' ? 'Yo‘nalish to‘plamlarining ko‘rinishi' : lang === 'ru' ? 'Отображение тематических коллекций' : 'Subject collection visibility',
-    collectionVisibilityMessage(lang) + ' ' + (lang === 'uz' ? 'Nashr etilgan maqolaning bevosita havolasi, PDF fayli va indekslash metama’lumotlari ochiq qoladi.' : lang === 'ru' ? 'Прямые ссылки, PDF и метаданные опубликованных статей остаются доступны для индексации.' : 'Direct links, PDFs and metadata for published articles remain available for indexing.'),
+    lang === 'uz' ? 'Yo‘nalish to‘plamlari' : lang === 'ru' ? 'Тематические коллекции' : 'Subject collections',
+    collectionPolicyMessage(lang) + ' ' + (lang === 'uz' ? 'Har bir nashr etilgan maqolaning sahifasi, PDF fayli va indekslash metama’lumotlari darhol ochiq bo‘ladi.' : lang === 'ru' ? 'Страница, PDF и метаданные каждой опубликованной статьи сразу открыты и доступны для индексации.' : 'The page, PDF and indexing metadata of every published article are open immediately.'),
   ]);
   const sections: PolicySection[] = [...main, ...publication, ...common[lang]].map(([title, text], index) => ({
     id: `section-${index + 1}`,

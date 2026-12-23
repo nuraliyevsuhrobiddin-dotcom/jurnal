@@ -8,7 +8,9 @@ export function normalizeRemoteArticle(article: Article): Article {
   const metadata = readSubjectMetadata(article.submission_notes);
   // The indexed DB column is the resolved subject. Only the marker represents a
   // manual decision; automatic assignments must still follow future title edits.
-  return { ...withoutNull(article), ...metadata, subject_id: metadata.subject_id, authors: (article.authors || []).map(withoutNull) };
+  // Embedded authors come back in table order; byline and citations need the editorial order.
+  const authors = (article.authors || []).map(withoutNull).sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+  return { ...withoutNull(article), ...metadata, subject_id: metadata.subject_id, authors };
 }
 
 

@@ -1,6 +1,6 @@
 import { IssueCoverImage } from '@/components/issues/IssueCoverImage';
 import { issueCoverSrc } from '@/lib/issues/cover-source';
-import { collectionVisibilityMessage } from '@/lib/issues/collection-policy';
+import { collectionPolicyMessage } from '@/lib/issues/collection-policy';
 import Link from 'next/link';
 import { ArrowUpRight, Search, ArrowRight, BookOpen } from 'lucide-react';
 import { Language } from '@/types/journal';
@@ -118,7 +118,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
             {articles.map(article => <ArticleCard key={article.id} article={article} lang={currentLang} />)}
           </div>
         ) : (
-          <div className="catalog-empty"><BookOpen size={25} /><p>{collectionVisibilityMessage(currentLang)}</p></div>
+          <div className="catalog-empty"><BookOpen size={25} /><p>{collectionPolicyMessage(currentLang)}</p></div>
         )}
       </div>
     </section>

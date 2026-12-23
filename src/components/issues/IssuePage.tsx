@@ -1,4 +1,4 @@
-import { collectionPendingMessage, collectionVisibilityMessage } from '@/lib/issues/collection-policy';
+import { collectionPendingMessage, collectionPolicyMessage } from '@/lib/issues/collection-policy';
 import { notFound } from 'next/navigation';
 import { orderIssueArticles } from '@/lib/issues/article-order';
 import { issueCoverSrc } from '@/lib/issues/cover-source';
@@ -79,7 +79,7 @@ export async function IssuePage({ lang: currentLang, issueId }: { lang: Language
 
       {articles.length > 0 ? <IssueDownloadLink id={issue.id} lang={currentLang} articleCount={articles.length} /> : <section className="rounded-lg border border-teal-200 bg-teal-50 p-5 space-y-3">
         <h2 className="font-semibold text-navy-900">{currentLang === 'en' ? 'Submissions are open for this issue' : currentLang === 'ru' ? 'Приём статей в этот выпуск открыт' : 'Ushbu songa maqolalar qabul qilinmoqda'}</h2>
-        <p className="text-sm text-slate-700">{collectionVisibilityMessage(currentLang)}</p>
+        <p className="text-sm text-slate-700">{collectionPolicyMessage(currentLang)}</p>
         <p className="text-sm text-slate-700">{collectionPendingMessage(currentLang, 0)}</p>
         <Link className="inline-flex text-sm font-semibold text-teal-800 underline" href={`/${currentLang}/submit`}>{currentLang === 'en' ? 'Submit a manuscript' : currentLang === 'ru' ? 'Отправить рукопись' : 'Maqola yuborish'} &rarr;</Link>
       </section>}
