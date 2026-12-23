@@ -13,7 +13,7 @@ The initial read-only findings below are retained as history. The owner subseque
 - Invalid print ISSN `2959-1234` was cleared. Requested `1948-0989` was not substituted: [ISSN Portal](https://portal.issn.org/resource/ISSN/1948-0989) assigns it to The Academy of Management journal (Online), United States.
 - Discovery checks passed again: the sitemap now has **108 URLs**, with one published article in three languages. Setup checks again report zero errors; no email was sent.
 
-The owner confirmed the retained manuscript author's full name as `Normengov Jo'rabek XXX` on 2026-12-23. The published byline was corrected to that exact name, the former certificate was revoked, and a replacement certificate was issued. The source PDF's existing byline already contains `XXX`; its scientific body was preserved. The publication check now accepts this exact confirmed name only for this article and continues rejecting unresolved `XXX` names elsewhere. A journal-owned ISSN, Crossref prefix/credentials and actual Google URL Inspection result are still required.
+The owner confirmed the retained manuscript author's full name as `Normengov Jo'rabek XXX` on 2026-12-23. The published byline and affiliation were corrected to match the source PDF (`Shahrisabz davlat pedagogika instituti`), and the old certificates were revoked and replaced. The source PDF's byline and affiliation already contain these correct values; its scientific body was preserved. The publication check accepts this exact confirmed name only for this article and continues rejecting unresolved `XXX` names elsewhere. A journal-owned ISSN, Crossref prefix/credentials and actual Google URL Inspection result are still required.
 
 ## Initial read-only audit
 

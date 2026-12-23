@@ -22,7 +22,7 @@
 
 ## Mavjud kontentda qolgan tahririy ishlar
 
-Quyida dastlabki tahririy topilmalar tarixi saqlangan. Yakuniy bosqichda matnlar taqqoslanib, “FIRST GRAD” nusxasi arxivga, boshqa mualliflarga tegishli `bmc-biology` qoralamaga o‘tkazildi; hech qanday fayl o‘chirilmadi. 2026-12-23 kuni maqola egasi muallifning to‘liq ismini `Normengov Jo'rabek XXX` deb tasdiqladi. Nashr metama’lumoti yangilandi, eski sertifikat bekor qilinib, yangisi chiqarildi. Manba PDF’dagi ilmiy matn o‘zgartirilmadi.
+Quyida dastlabki tahririy topilmalar tarixi saqlangan. Yakuniy bosqichda matnlar taqqoslanib, “FIRST GRAD” nusxasi arxivga, boshqa mualliflarga tegishli `bmc-biology` qoralamaga o‘tkazildi; hech qanday fayl o‘chirilmadi. 2026-12-23 kuni maqola egasi muallifning to‘liq ismini `Normengov Jo'rabek XXX` deb tasdiqladi. Nashr metama’lumoti va muassasa nomi manba PDF bilan moslashtirildi. Eski sertifikatlar bekor qilinib, ism va muassasa ko‘rsatilgan amaldagi sertifikat chiqarildi. Manba PDF’dagi ilmiy matn o‘zgartirilmadi.
 
 1. `submitted-d9032abb-2755-4954-891a-0cc5a290d395` va `submitted-e9b7c50f-a998-45c2-b57c-dc397e35c177` sarlavhalari deyarli bir xil. Ikkinchi sarlavha “FIRST GRAD” bilan tugaydi. Bularning alohida maqola yoki takroriy yuklash ekanini aniqlash kerak.
 2. Dastlab ikkala yozuvning muallif nomida `XXX` bor edi; saqlab qolingan maqola uchun ism egasi tomonidan tasdiqlandi.
