@@ -24,6 +24,44 @@ Main text`);
     expect(metadata.email).toBe('nasirullayevafarzonaxon@gmail.com');
   });
 
+  it('extracts every listed author with affiliation, email and ORCID from Word metadata lines', () => {
+    const metadata = extractManuscriptMetadata(`Title: A study of education
+Corresponding author: Jane Smith
+Email: jane@example.org
+Affiliation: Example University
+Country: Uzbekistan
+ORCID: 0000-0002-1825-0097
+Coauthors and affiliations: John Doe | Research Institute | United Kingdom | john@example.org | 0000-0003-1415-9265
+Abstract
+This study reports methods and findings in sufficient detail for review.
+Keywords: education; research
+Introduction
+Main text`);
+
+    expect(metadata.authors).toEqual([
+      { full_name: 'Jane Smith', email: 'jane@example.org', affiliation: 'Example University', country: 'Uzbekistan', orcid: '0000-0002-1825-0097', is_corresponding: true },
+      { full_name: 'John Doe', email: 'john@example.org', affiliation: 'Research Institute', country: 'United Kingdom', orcid: '0000-0003-1415-9265', is_corresponding: false },
+    ]);
+  });
+
+  it('matches individually numbered author and ORCID lines in publication order', () => {
+    const metadata = extractManuscriptMetadata(`Title: Research in higher education
+Author 1: Jane Smith
+ORCID 1: 0000-0002-1825-0097
+Author 2: John Doe
+ORCID 2: https://orcid.org/0000-0003-1415-9265
+Abstract
+This study reports methods and findings in sufficient detail for review.
+Keywords: education; research
+Introduction
+Main text`);
+
+    expect(metadata.authors.map(author => [author.full_name, author.orcid, author.is_corresponding])).toEqual([
+      ['Jane Smith', '0000-0002-1825-0097', true],
+      ['John Doe', '0000-0003-1415-9265', false],
+    ]);
+  });
+
   it('extracts multiline abstracts, explicit author details, keywords and references', () => {
     const metadata = extractManuscriptMetadata(`Title: Climate and agriculture
 Corresponding author: Jane Smith

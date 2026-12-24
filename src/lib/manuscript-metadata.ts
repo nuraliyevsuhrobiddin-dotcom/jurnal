@@ -20,6 +20,7 @@ export function extractManuscriptMetadata(text: string) {
   };
   const titlePattern = /^(?:(?:article\s+)?title|sarlavha|maqola nomi|название(?: статьи)?)\s*:\s*/i;
   const title = labeled(titlePattern) || front.find(line => line.length >= 5 && !/^\{\{/.test(line) && !/^\d[\d.\-:/ ]*$/.test(line) && !/^(?:udc|author|corresponding author|affiliation|country|e-?mail|doi|orcid|muallif|mas['’‘`]?ul muallif|tashkilot|mamlakat|email)\b/i.test(line));
+
   const abstract: string[] = [];
   if (abstractAt >= 0) {
     const inline = lines[abstractAt].replace(abstractHeading, '');
@@ -41,22 +42,72 @@ export function extractManuscriptMetadata(text: string) {
     }
   }
   const referencesAt = lines.findIndex(line => /^(?:\d+[.)]?\s+)?(?:references|bibliography|adabiyotlar|foydalanilgan adabiyotlar|литература|список литературы)\s*[:.]?$/i.test(line));
+  const authorLabel = /^(?:corresponding\s+author|author(?:\s+(?:name|\d+))?|muallif|mas['’‘`]?ul muallif|автор|контактный автор)\s*:\s*/i;
+  const authorName = labeled(authorLabel) || front.find(line => line !== title && !line.includes(':') && /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(line) && !/\b(?:university|institute|college|department|universitet|institut|kafedra)\b/i.test(line));
+  const parseAuthorEntry = (value: string, isCorresponding = false) => {
+    const parts = value.split('|').map(part => part.trim());
+    const full_name = (parts[0] || '').replace(/^\d+[.)]\s*/, '').replace(/[¹²³⁴⁵*]+$/g, '').replace(/\s*\(corresponding\)$/i, '').trim().slice(0, 150);
+    if (!full_name || /^\{\{|^(?:author|coauthor|coauthors?)$/i.test(full_name)) return undefined;
+    const email = parts.map(part => part.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]).find(Boolean) || '';
+    const orcid = parts.map(part => part.match(/(?:https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i)?.[0]).find(Boolean)?.replace(/^https?:\/\/orcid\.org\//i, '') || '';
+    const remainder = parts.slice(1).filter(part => !part.includes('@') && !/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i.test(part));
+    const country = remainder.find(part => /^(?:uz|usa|uk|russia|o['’‘]?zbekiston|united states|united kingdom)$/i.test(part)) || '';
+    const affiliation = remainder.find(part => part !== country) || '';
+    return { full_name, email, affiliation, country, orcid, is_corresponding: isCorresponding };
+  };
   const explicitEmail = labeled(/^e-?mail\s*:\s*/i);
-  const authorName = labeled(/^(?:corresponding\s+author|author(?:\s+name)?|muallif|mas['’‘`]?ul muallif|автор|контактный автор)\s*:\s*/i) || front.find(line => line !== title && /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(line));
+  const primary = parseAuthorEntry(authorName || '', true);
+  if (primary) {
+    primary.email = primary.email || (explicitEmail || front.join(' ')).match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || '';
+    primary.affiliation = primary.affiliation || labeled(/^(?:affiliation|tashkilot|organization|организация)\s*:\s*/i) || '';
+    primary.country = primary.country || labeled(/^(?:country|mamlakat|страна)\s*:\s*/i) || '';
+    const primaryOrcid = labeled(/^orcid(?:\s*\(.*?\))?\s*:\s*/i);
+    primary.orcid = primary.orcid || primaryOrcid?.match(/(?:https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i)?.[0]?.replace(/^https?:\/\/orcid\.org\//i, '') || '';
+  }
+  const explicitCoauthors = front
+    .filter(line => /^(?:coauthor|author\s+\d+|hammuallif|соавтор)\s*:/i.test(line))
+    .map(line => parseAuthorEntry(line.replace(/^[^:]+:\s*/, '')))
+    .filter((author): author is NonNullable<typeof author> => Boolean(author));
   const coauthorLine = front.find(line => /^(?:coauthors?(?:\s+and\s+affiliations)?|hammualliflar(?:\s+va\s+tashkilotlari)?|соавторы)\s*:/i.test(line));
   const coauthorValue = coauthorLine?.replace(/^[^:]+:\s*/, '').trim();
-  const coauthors = coauthorValue && !/^\{\{|^coauthors?$/i.test(coauthorValue)
-    ? coauthorValue.split(/\s*[;,]\s*/).map(full_name => ({ full_name: full_name.replace(/^\d+[.)]\s*/, '').trim().slice(0, 150), email: '', affiliation: '', country: '' })).filter(author => author.full_name.length > 1).slice(0, 30)
+  const listedCoauthors = coauthorValue && !/^\{\{|^coauthors?$/i.test(coauthorValue)
+    ? coauthorValue.split(/\s*;\s*/).map(value => parseAuthorEntry(value)).filter((author): author is NonNullable<typeof author> => Boolean(author))
     : [];
+  const namesOnSeparateLines = front
+    .filter(line => line !== title && line !== authorName && !line.includes(':') && /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(line) && !/\b(?:university|institute|college|department|universitet|institut|kafedra)\b/i.test(line))
+    .map(line => parseAuthorEntry(line))
+    .filter((author): author is NonNullable<typeof author> => Boolean(author));
+  const titleIndex = title ? front.indexOf(title) : -1;
+  const byline = titleIndex >= 0 ? front[titleIndex + 1] : undefined;
+  const namesOnByline = byline && byline.includes(',') && !byline.includes('@')
+    ? byline.split(/\s*,\s*/).map(value => value.replace(/[¹²³⁴⁵*]+$/g, '').trim()).filter(value => /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(value)).map(value => parseAuthorEntry(value)).filter((author): author is NonNullable<typeof author> => Boolean(author))
+    : [];
+  const orcidByAuthor = new Map<number, string>();
+  let nextOrcidIndex = 0;
+  for (const line of front) {
+    const match = line.match(/^orcid(?:\s+(\d+))?(?:\s*\(.*?\))?\s*:\s*(.*)$/i);
+    if (!match) continue;
+    const orcid = match[2].match(/(?:https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i)?.[0]?.replace(/^https?:\/\/orcid\.org\//i, '');
+    if (!orcid) continue;
+    const index = match[1] ? Number(match[1]) - 1 : nextOrcidIndex++;
+    if (index >= 0 && index < 30) orcidByAuthor.set(index, orcid);
+  }
+  const authors = [primary, ...explicitCoauthors, ...listedCoauthors, ...namesOnSeparateLines, ...namesOnByline]
+    .filter((author): author is NonNullable<typeof author> => Boolean(author))
+    .filter((author, index, all) => all.findIndex(item => item.full_name.toLowerCase() === author.full_name.toLowerCase()) === index)
+    .slice(0, 30)
+    .map((author, index) => ({ ...author, orcid: author.orcid || orcidByAuthor.get(index) || '', is_corresponding: index === 0 }));
+
   return {
     title: title?.slice(0, 500),
     abstract: abstract.join('\n\n').slice(0, 10000) || undefined,
     keywords: keywordLines.join(', ').split(/[,;]/).map(word => word.trim()).filter(word => word.length > 1).join(', ').slice(0, 1000) || undefined,
     author_name: authorName?.slice(0, 150),
     email: (explicitEmail || front.join(' ')).match(/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.slice(0, 254),
-    affiliation: labeled(/^(?:affiliation|tashkilot|организация)\s*:\s*/i)?.slice(0, 500),
+    affiliation: labeled(/^(?:affiliation|tashkilot|organization|организация)\s*:\s*/i)?.slice(0, 500),
     country: labeled(/^(?:country|mamlakat|страна)\s*:\s*/i)?.slice(0, 100),
-    coauthors,
+    coauthors: authors.slice(1).map(({ full_name, email, affiliation, country }) => ({ full_name, email, affiliation, country })),
+    authors,
     references: referencesAt >= 0 ? lines.slice(referencesAt + 1) : undefined,
   };
 }

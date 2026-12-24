@@ -235,6 +235,24 @@ export function ArticleEditor({ initialArticle }: { initialArticle?: Article }) 
       if (data.language?.status === 'non_english') throw new Error(data.language.message);
 
       if (data.metadata) {
+        if (Array.isArray(data.metadata.authors) && data.metadata.authors.length) {
+          setAuthors(current => {
+            const imported = data.metadata.authors.map((suggestion: Partial<AuthorInput>, index: number) => {
+              const existing = current[index] || { id: `imported-${index + 1}`, article_id: savedArticleId, full_name: '', email: '', affiliation: '', country: '', orcid: '', is_corresponding: index === 0, order_index: index + 1 };
+              return {
+                ...existing,
+                full_name: suggestion.full_name || existing.full_name,
+                email: suggestion.email || existing.email,
+                affiliation: suggestion.affiliation || existing.affiliation,
+                country: suggestion.country || existing.country,
+                orcid: suggestion.orcid || existing.orcid,
+                is_corresponding: index === 0,
+                order_index: index + 1,
+              };
+            });
+            return [...imported, ...current.slice(imported.length)];
+          });
+        }
         const suggestions = { full_name: data.metadata.author_name, email: data.metadata.email, affiliation: data.metadata.affiliation, country: data.metadata.country };
         setAuthors(current => current.map((author, index) => {
           if (index) return author;
@@ -257,7 +275,8 @@ export function ArticleEditor({ initialArticle }: { initialArticle?: Article }) 
       }
       const found = data.report?.found?.join(', ') || 'none';
       const missing = data.report?.missing?.join(', ') || 'none';
-      setSuccessMsg(`Word file read. Detected: ${found}. Not detected: ${missing}. Review all values and complete missing fields. ${data.language?.message || ''}`);
+      const authorCount = Array.isArray(data.metadata?.authors) ? data.metadata.authors.length : 0;
+      setSuccessMsg(`Word file read. Detected: ${found}. Authors imported: ${authorCount}. Not detected: ${missing}. Review all values and complete missing fields. ${data.language?.message || ''}`);
     } catch (err: unknown) {
       setPublicationFile(null);
       setErrorMsg((err instanceof Error ? err.message : null) || 'DOCX faylni o‘qib bo‘lmadi');
