@@ -11,7 +11,7 @@ import type { Language } from '@/types/journal';
 import { submissionTranslator } from '@/lib/submission-copy';
 import { manuscriptStandard, manuscriptStandardCopy } from '@/lib/manuscript-standard';
 
-type Coauthor = { id: string; full_name: string; email: string; affiliation: string; country: string };
+type Coauthor = { id: string; full_name: string; email: string; affiliation: string; country: string; orcid: string };
 const limits: Record<ManuscriptField, number> = { title: 500, abstract: 10000, keywords: 1000, author_name: 150, email: 254, affiliation: 500, country: 100 };
 
 export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false, orcidIdentity }: { lang: Language; orcidEnabled?: boolean; orcidFailed?: boolean; orcidIdentity?: { id: string; name: string; environment: string } }) {
@@ -25,6 +25,7 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
   const [templateConfirmed, setTemplateConfirmed] = useState(false);
   const languageNames = { uz: t('Uzbek'), en: t('English'), ru: t('Russian') };
   const [coauthors, setCoauthors] = useState<Coauthor[]>([]);
+  const [authorOrcid, setAuthorOrcid] = useState('');
   const [extracting, setExtracting] = useState(false);
   const [report, setReport] = useState<{ found: ManuscriptField[]; missing: ManuscriptField[] } | null>(null);
   const [extractionNote, setExtractionNote] = useState('');
@@ -54,7 +55,7 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
     const nextFile = event.target.files?.[0] || null;
     controller.current?.abort();
     const id = ++extractionId.current;
-    setFile(nextFile); setFields(clearAutomaticFields); setReport(null); setTemplateConfirmed(false);
+    setFile(nextFile); setFields(clearAutomaticFields); setCoauthors([]); setAuthorOrcid(''); setReport(null); setTemplateConfirmed(false);
     setExtractionNote(''); setExtracting(false); setError(''); setConfirmed(false);
     if (!nextFile) return;
     if (!/\.(pdf|docx)$/i.test(nextFile.name) || !nextFile.size || nextFile.size > MAX_UPLOAD_BYTES) { setError(invalidFile); return; }
@@ -69,9 +70,9 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
       if (!response.ok || !result.success) throw new Error(result.error || t("Word metadata could not be read."));
       if (id !== extractionId.current) return;
       setFields(current => applyManuscriptSuggestions(current, result.metadata as ManuscriptMetadata));
-      if (Array.isArray(result.metadata.coauthors) && result.metadata.coauthors.length) {
-        setCoauthors(current => current.length ? current : result.metadata.coauthors.map((author: Omit<Coauthor, 'id'>) => ({ ...author, id: crypto.randomUUID() })));
-      }
+      const extractedAuthors = Array.isArray(result.metadata.authors) ? result.metadata.authors : [];
+      setAuthorOrcid(typeof extractedAuthors[0]?.orcid === 'string' ? extractedAuthors[0].orcid : '');
+      setCoauthors(Array.isArray(result.metadata.coauthors) ? result.metadata.coauthors.map((author: Omit<Coauthor, 'id'>) => ({ ...author, orcid: author.orcid || '', id: crypto.randomUUID() })) : []);
       setReport(result.report);
       setExtractionNote(result.report.found.length ? t("Review the detected values below. Your manual edits have been preserved.") : t("No supported metadata headings were found. Use the Word template or complete the fields manually."));
     } catch (cause) {
@@ -81,12 +82,12 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
 
   function validate() {
     if (!file || !/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > MAX_UPLOAD_BYTES) { setError(invalidFile); return false; }
-    const result = manuscriptSubmissionSchema.safeParse({ ...values, coauthors, lang: manuscriptLanguage, consent: String(consent), original: String(original), reviewed: 'true', template_confirmed: String(templateConfirmed), template_version: manuscriptStandard.version });
+    const result = manuscriptSubmissionSchema.safeParse({ ...values, author_orcid: authorOrcid, coauthors, lang: manuscriptLanguage, consent: String(consent), original: String(original), reviewed: 'true', template_confirmed: String(templateConfirmed), template_version: manuscriptStandard.version });
     if (!result.success) {
       const fieldsWithErrors = [...new Set(result.error.issues.map(issue => String(issue.path[0] || 'submission')))];
       const reason = result.error.issues.some(issue => issue.message === 'Replace the template examples with your manuscript details.')
         ? 'Replace the template examples with your manuscript details.' : 'Please check the required fields:';
-      setError(`${t(reason)} ${fieldsWithErrors.map(field => labels[field as ManuscriptField] || t(field)).join(', ')}.`);
+      setError(`${t(reason)} ${fieldsWithErrors.map(field => labels[field as ManuscriptField] || (field === 'author_orcid' ? 'ORCID iD' : t(field))).join(', ')}.`);
       return false;
     }
     return true;
@@ -104,7 +105,8 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
     try {
       const body = new FormData();
       for (const field of manuscriptFieldNames) body.set(field, values[field]);
-      body.set('coauthors', JSON.stringify(coauthors.map(({ full_name, email, affiliation, country }) => ({ full_name, email, affiliation, country }))));
+      body.set('author_orcid', authorOrcid);
+      body.set('coauthors', JSON.stringify(coauthors.map(({ full_name, email, affiliation, country, orcid }) => ({ full_name, email, affiliation, country, orcid }))));
       body.set('lang', manuscriptLanguage); body.set('consent', 'true'); body.set('original', 'true'); body.set('reviewed', 'true'); body.set('file', file);
       body.set('template_confirmed', String(templateConfirmed)); body.set('template_version', manuscriptStandard.version);
       const response = await fetch('/api/submissions', { method: 'POST', body });
@@ -147,12 +149,13 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
               {report && <><p>{t("Detected:")}{' '}{report.found.map(field => labels[field]).join(', ') || t("none")}.</p><p>{t("Not detected:")}{' '}{report.missing.map(field => labels[field]).join(', ') || t("none")}{t(". Complete any empty fields.")}</p></>}
             </>}</div>
           </fieldset>
-          <fieldset><legend>{t("2. Corresponding author")}</legend><div className="submission-grid">{(['author_name', 'email', 'affiliation', 'country'] as const).map(input)}</div></fieldset>
+          <fieldset><legend>{t("2. Corresponding author")}</legend><div className="submission-grid">{(['author_name', 'email', 'affiliation', 'country'] as const).map(input)}<label>ORCID iD (optional)<input type="text" inputMode="numeric" autoComplete="off" maxLength={37} placeholder="0000-0000-0000-0000" value={authorOrcid} onChange={event => setAuthorOrcid(event.target.value)} />{fields.automatic.author_name !== undefined && authorOrcid && <small>{t("Filled from the selected Word file. Please verify.")}</small>}</label></div></fieldset>
           <fieldset><legend>{t("3. Coauthors")}</legend><p>{t("Enter every additional author in publication order. The corresponding author is listed first.")}</p>
             {coauthors.map((author, index) => <fieldset key={author.id}><legend>{t("Coauthor")}{' '}{index + 1}</legend><div className="submission-grid">
               {(['full_name', 'email', 'affiliation', 'country'] as const).map(field => <label key={field}>{field === 'full_name' ? t("Full name") : field === 'email' ? t("Email (optional)") : field === 'affiliation' ? t("Affiliation") : t("Country")}{field !== 'email' && ' *'}<input type={field === 'email' ? 'email' : 'text'} required={field !== 'email'} minLength={field === 'email' ? undefined : 2} maxLength={field === 'affiliation' ? 500 : field === 'email' ? 254 : field === 'country' ? 100 : 150} value={author[field]} onChange={event => setCoauthors(current => current.map(item => item.id === author.id ? { ...item, [field]: event.target.value } : item))} /></label>)}
+              <label>ORCID iD (optional)<input type="text" inputMode="numeric" autoComplete="off" maxLength={37} placeholder="0000-0000-0000-0000" value={author.orcid} onChange={event => setCoauthors(current => current.map(item => item.id === author.id ? { ...item, orcid: event.target.value } : item))} /></label>
             </div><button type="button" onClick={() => setCoauthors(current => current.filter(item => item.id !== author.id))}>{t("Remove coauthor")}{' '}{index + 1}</button></fieldset>)}
-            <button type="button" disabled={coauthors.length >= 30} onClick={() => setCoauthors(current => [...current, { id: crypto.randomUUID(), full_name: '', email: '', affiliation: '', country: '' }])}>{t("Add coauthor")}</button>
+            <button type="button" disabled={coauthors.length >= 30} onClick={() => setCoauthors(current => [...current, { id: crypto.randomUUID(), full_name: '', email: '', affiliation: '', country: '', orcid: '' }])}>{t("Add coauthor")}</button>
           </fieldset>
           <fieldset><legend>{t("4. Manuscript details")} — {languageNames[manuscriptLanguage]}</legend><p>{manuscriptStandardCopy[lang].language}</p>{(['title', 'abstract', 'keywords'] as const).map(input)}<small>{t("Separate keywords with commas or semicolons.")}</small></fieldset>
           <fieldset className="submission-declarations"><legend>{t("5. Declarations")}</legend>
@@ -166,7 +169,7 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
         {reviewing && <form onSubmit={submit} className="submission-form submission-review">
           <h2 ref={reviewHeading} tabIndex={-1}>{t("Review your submission")}</h2><p>{t("Check the selected file, all authors and metadata before sending.")}</p>
           <dl><dt>{t("Manuscript file")}</dt><dd>{file?.name}</dd><dt>{t("Language")}</dt><dd>{languageNames[manuscriptLanguage]}</dd>{(['title', 'abstract', 'keywords'] as const).map(field => <div key={field}><dt>{labels[field]}</dt><dd style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{values[field]}</dd></div>)}</dl>
-          <h3>{t("Authors in publication order")}</h3><ol><li>{values.author_name} {' '}{t("(corresponding author) -")}{' '}{values.affiliation}, {values.country}; {values.email}</li>{coauthors.map(author => <li key={author.id}>{author.full_name} - {author.affiliation}, {author.country}{author.email && `; ${author.email}`}</li>)}</ol>
+          <h3>{t("Authors in publication order")}</h3><ol><li>{values.author_name} {' '}{t("(corresponding author) -")}{' '}{values.affiliation}, {values.country}; {values.email}{authorOrcid && `; ORCID: ${authorOrcid}`}</li>{coauthors.map(author => <li key={author.id}>{author.full_name} - {author.affiliation}, {author.country}{author.email && `; ${author.email}`}{author.orcid && `; ORCID: ${author.orcid}`}</li>)}</ol>
           <p>{t('The document language requires editorial verification.')}</p>
           <fieldset className="submission-declarations" disabled={pending}><label><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>{t("I reviewed the file and all author details. The manuscript, title, abstract and keywords are in the selected language.")}</span></label></fieldset>
           {error && <p className="submission-error" role="alert">{error}</p>}

@@ -111,7 +111,7 @@ export function extractManuscriptMetadata(text: string) {
     email: (explicitEmail || front.join(' ')).match(/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.slice(0, 254),
     affiliation: labeled(/^(?:affiliation|tashkilot|organization|организация)\s*:\s*/i)?.slice(0, 500),
     country: labeled(/^(?:country|mamlakat|страна)\s*:\s*/i)?.slice(0, 100),
-    coauthors: authors.slice(1).map(({ full_name, email, affiliation, country }) => ({ full_name, email, affiliation, country })),
+    coauthors: authors.slice(1).map(({ full_name, email, affiliation, country, orcid }) => ({ full_name, email, affiliation, country, orcid })),
     authors,
     references: referencesAt >= 0 ? lines.slice(referencesAt + 1) : undefined,
   };

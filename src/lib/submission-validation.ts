@@ -6,7 +6,10 @@ export const coauthorSchema = z.object({
   email: z.string().trim().email().max(254).or(z.literal('')).optional(),
   affiliation: z.string().trim().min(2).max(500),
   country: z.string().trim().min(2).max(100),
+  orcid: z.string().trim().max(37).optional().default('').refine(value => value === '' || /^(?:https?:\/\/orcid\.org\/)?(?:\d{4}-){3}\d{3}[\dX]$/i.test(value), 'Enter a valid ORCID iD.'),
 });
+
+const orcidSchema = z.string().trim().max(37).optional().default('').refine(value => value === '' || /^(?:https?:\/\/orcid\.org\/)?(?:\d{4}-){3}\d{3}[\dX]$/i.test(value), 'Enter a valid ORCID iD.');
 
 export const manuscriptSubmissionSchema = z.object({
   title: z.string().trim().min(5).max(500),
@@ -16,6 +19,7 @@ export const manuscriptSubmissionSchema = z.object({
   email: z.string().trim().email().max(254),
   affiliation: z.string().trim().min(2).max(500),
   country: z.string().trim().min(2).max(100),
+  author_orcid: orcidSchema,
   lang: z.enum(['uz', 'en', 'ru']),
   consent: z.literal('true'),
   original: z.literal('true'),

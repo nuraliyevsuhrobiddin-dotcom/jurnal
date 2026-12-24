@@ -69,8 +69,8 @@ export async function POST(request: NextRequest) {
         manuscript_file_url: `/api/admin/manuscripts/${uuid}`,
         submission_notes: `Public author submission; Submission reference: ${reference}; policy version ${POLICY_VERSION}; manuscript standard ${manuscriptStandard.version}; author confirms template compliance, originality, all-author consent, no simultaneous submission and reviewed metadata. Editorial format and scientific assessment required. Declared manuscript language: ${data.lang}; editorial language verification required. ${extension === 'pdf' ? 'PDF requires manual editorial language review.' : 'Word document readability verified.'} Received ${new Date(now).toISOString()}.`,
         authors: [
-          { id: uuid, article_id: '', full_name: data.author_name, email: data.email, affiliation: data.affiliation, country: data.country, ...(orcid?.environment === 'production' ? { orcid: orcid.id } : {}), is_corresponding: true, order_index: 1 },
-          ...data.coauthors.map((author, index) => ({ ...author, email: author.email || undefined, id: crypto.randomUUID(), article_id: '', is_corresponding: false, order_index: index + 2 })),
+          { id: uuid, article_id: '', full_name: data.author_name, email: data.email, affiliation: data.affiliation, country: data.country, ...(orcid?.environment === 'production' ? { orcid: orcid.id } : data.author_orcid ? { orcid: data.author_orcid.replace(/^https?:\/\/orcid\.org\//i, '') } : {}), is_corresponding: true, order_index: 1 },
+          ...data.coauthors.map((author, index) => ({ ...author, email: author.email || undefined, orcid: author.orcid ? author.orcid.replace(/^https?:\/\/orcid\.org\//i, '') : undefined, id: crypto.randomUUID(), article_id: '', is_corresponding: false, order_index: index + 2 })),
         ],
       });
       let receiptQueued = false;
