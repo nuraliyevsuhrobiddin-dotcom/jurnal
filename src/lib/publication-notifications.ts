@@ -26,8 +26,10 @@ export async function queueArticleNotifications(previous: Article, article: Arti
   const authors = article.authors || [];
   const corresponding = authors.find(author => author.is_corresponding && z.email().safeParse(author.email).success);
   const queued: Notification[] = [];
+  const normalizeName = (value: string) => value.replace(/\s+/g, ' ').trim();
   for (const author of authors) {
-    let cert = certificates.find(item => item.article_id === article.id && item.author_name === author.full_name && item.status === 'valid');
+    const authorName = normalizeName(author.full_name);
+    let cert = certificates.find(item => item.article_id === article.id && normalizeName(item.author_name) === authorName && item.status === 'valid');
     const replacing = !!cert && !certificatePublicationState(cert, article).valid;
     if (cert && replacing) {
       await revokeCertificate(cert.id, 'Nashr ma’lumotlari yangilangan. Yangi sertifikat chiqarilgan.');
@@ -35,14 +37,14 @@ export async function queueArticleNotifications(previous: Article, article: Arti
       cert = undefined;
     }
     // Revocation is an editorial decision; a routine article save must respect it.
-    if (!cert && !replacing && certificates.some(item => item.article_id === article.id && item.author_name === author.full_name && item.status === 'revoked')) continue;
+    if (!cert && !replacing && certificates.some(item => item.article_id === article.id && normalizeName(item.author_name) === authorName && item.status === 'revoked')) continue;
     if (!cert) {
-      const generation = certificates.filter(item => item.article_id === article.id && item.author_name === author.full_name).length;
-      const hash = createHash('sha256').update(`${article.id}:${author.full_name}:${generation}`).digest('hex');
+      const generation = certificates.filter(item => item.article_id === article.id && normalizeName(item.author_name) === authorName).length;
+      const hash = createHash('sha256').update(`${article.id}:${authorName}:${generation}`).digest('hex');
       const issuanceId = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
       cert = await createCertificate({
         issuance_id: issuanceId,
-        article_id: article.id, author_name: author.full_name, author_affiliation: author.affiliation,
+        article_id: article.id, author_name: authorName, author_affiliation: author.affiliation,
         article_title: articleText(article, article.original_language).title,
         issue_volume: article.issue.volume, issue_number: article.issue.issue_number,
         issue_year: article.issue.year, issue_date: article.publication_date,

@@ -47,16 +47,19 @@ export async function POST(request: NextRequest) {
         error: 'Nashr sertifikati faqat nashr qilingan maqolalar uchun chiqariladi'
       }, { status: 400 });
     }
-    const name = author_name || article.authors?.[0]?.full_name;
-    if (!name || !article.authors?.some(author => author.full_name === name)) {
+    const normalizeName = (value: string) => value.replace(/\s+/g, ' ').trim();
+    const rawName = author_name || article.authors?.[0]?.full_name;
+    const matchedAuthor = rawName ? article.authors?.find(author => normalizeName(author.full_name) === normalizeName(rawName)) : undefined;
+    if (!matchedAuthor) {
       return NextResponse.json({ error: 'Maqola muallifini tanlang' }, { status: 400 });
     }
-    const existing = (await getAllCertificatesAdmin()).find(cert => cert.article_id === article.id && cert.author_name === name && cert.status === 'valid');
+    const name = normalizeName(matchedAuthor.full_name);
+    const existing = (await getAllCertificatesAdmin()).find(cert => cert.article_id === article.id && normalizeName(cert.author_name) === name && cert.status === 'valid');
     if (existing && certificatePublicationState(existing, article).valid) return NextResponse.json(existing);
     if (existing) await revokeCertificate(existing.id, 'Nashr ma’lumotlari yangilangan. Yangi sertifikat bilan almashtirildi.');
 
     if (!article.issue || !article.publication_date) return NextResponse.json({ error: 'Avval jurnal soni va nashr sanasini belgilang.' }, { status: 400 });
-    const author = article.authors.find(author => author.full_name === name)!;
+    const author = matchedAuthor;
     const vol = article.issue.volume;
     const iss = article.issue.issue_number;
     const yr = article.issue.year;

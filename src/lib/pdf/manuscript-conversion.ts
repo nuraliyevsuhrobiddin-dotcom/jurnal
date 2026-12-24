@@ -63,7 +63,8 @@ export function linearizeWordEquations(xml: string) {
 }
 
 type ManuscriptRun = { text: string; bold: boolean; script?: 'sup' | 'sub' };
-type ManuscriptBlock = { tag: string; runs: ManuscriptRun[]; image?: string; cells?: { text: string; span: number }[] };
+type ManuscriptCell = { text: string; span: number; isHeader?: boolean; isBold?: boolean; mergedFromAbove?: boolean };
+type ManuscriptBlock = { tag: string; runs: ManuscriptRun[]; image?: string; cells?: ManuscriptCell[]; tableId?: number };
 
 function decodeHtml(value: string) {
   return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, key: string) => {
@@ -81,14 +82,39 @@ export function manuscriptBlocks(html: string): ManuscriptBlock[] {
     if (/<(?:img|table)\b/i.test(table.replace(/^<table\b[^>]*>/i, ''))) {
       throw new ManuscriptFileError('Ichma-ich jadval yoki jadval ichidagi rasmni avtomatik joylashtirish imkoni bo‘lmadi. Jadvalni soddalashtiring yoki PDF yuklang.');
     }
-    const rows = Array.from(table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi), row => ({
-      tag: 'tr', runs: [], cells: Array.from(row[1].matchAll(/<t[dh]\b([^>]*)>([\s\S]*?)<\/t[dh]>/gi), cell => ({
-        text: decodeHtml(cell[2].replace(/<\/(?:p|li)>|<br\s*\/?\s*>/gi, '\n').replace(/<[^>]*>/g, '')).trim(),
-        span: Math.max(1, Number(cell[1].match(/colspan="(\d+)"/i)?.[1] || 1)),
-      })),
-    }));
+    const tableId = tables.length;
+    const activeRowSpans: number[] = [];
+    const rows: ManuscriptBlock[] = [];
+    for (const row of table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+      const cells: ManuscriptCell[] = [];
+      let col = 0;
+      const fillMerged = () => {
+        while (col < activeRowSpans.length && activeRowSpans[col] > 0) {
+          cells.push({ text: '', span: 1, mergedFromAbove: true });
+          activeRowSpans[col] -= 1;
+          col += 1;
+        }
+      };
+      for (const cell of row[1].matchAll(/<(t[dh])\b([^>]*)>([\s\S]*?)<\/t[dh]>/gi)) {
+        fillMerged();
+        const isBold = /^<(?:p|div)\b[^>]*>\s*<(?:strong|b)\b[^>]*>[\s\S]*?<\/(?:strong|b)>\s*<\/(?:p|div)>$|^<(?:strong|b)\b[^>]*>[\s\S]*?<\/(?:strong|b)>$/i.test(cell[3].trim());
+        const isHeader = cell[1].toLowerCase() === 'th';
+        const span = Math.max(1, Number(cell[2].match(/\bcolspan\s*=\s*["']?(\d+)/i)?.[1] || 1));
+        const rowSpan = Math.max(1, Number(cell[2].match(/\browspan\s*=\s*["']?(\d+)/i)?.[1] || 1));
+        const text = decodeHtml(cell[3].replace(/<\/(?:p|li)>|<br\s*\/?\s*>/gi, '\n').replace(/<[^>]*>/g, '')).replace(/[ \t]+/g, ' ').trim();
+        cells.push({ text, span, isHeader, isBold });
+        if (rowSpan > 1) {
+          for (let offset = 0; offset < span; offset++) {
+            activeRowSpans[col + offset] = Math.max(activeRowSpans[col + offset] || 0, rowSpan - 1);
+          }
+        }
+        col += span;
+      }
+      fillMerged();
+      if (cells.length) rows.push({ tag: 'tr', runs: [], cells, tableId });
+    }
     tables.push(rows);
-    return `<agm-table data-index="${tables.length - 1}"/>`;
+    return `<agm-table data-index="${tableId}"/>`;
   });
   let current: ManuscriptBlock | null = null;
   let bold = false;
@@ -243,7 +269,7 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
   const { fontRegular, fontBold } = await embedJournalFonts(pdf);
   const seal = article ? await embedPublicationSeal(pdf) : null;
   const W = 595.28, H = 841.89, M = publicationStandard.marginMm / 25.4 * 72;
-  const top = H - M, bottom = M;
+  const top = H - M - 8, bottom = M + 4;
   const articleId = article ? `AGM-${article.id.replace(/-/g, '').slice(0, 8).toUpperCase()}` : '';
   let page = pdf.addPage([W, H]);
   let y = top;
@@ -260,14 +286,14 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
     const isHeadingTag = /^h[1-6]$/.test(block.tag);
     const isHeadingParagraph = block.tag === 'p' && block.runs.length > 0
       && block.runs.every(r => r.bold || !r.text.trim())
-      && /^(?:(?:\d+|[IVXLCDM]+)[\.\) -]|kirish|введение|introduction|xulosa|adabiyotlar|natijalar|muhokama|metod|tadqiqot|manbalar|references|declarations|acknowledg|tahlil)/i.test(block.runs.map(r => r.text).join('').trim());
+      && /^(?:(?:\d+|[IVXLCDM]+)[\.\) -]|kirish|введение|introduction|xulosa|adabiyotlar|list of references|natijalar|results?|muhokama|discussion|methods?|metod|tadqiqot|manbalar|references|declarations|acknowledg|conclusions?|tahlil)/i.test(block.runs.map(r => r.text).join('').trim());
     const heading = isHeadingTag || isHeadingParagraph;
     const firstTitle = !article && index === 0 && block.tag === 'p';
     const size = firstTitle ? 17 : block.tag === 'h1' ? 15 : (block.tag === 'h2' || isHeadingParagraph) ? 13 : publicationStandard.fontSize;
     const lineHeight = firstTitle ? 22 : size * publicationStandard.lineSpacing;
     // Prevent orphaned headings by ensuring space for heading plus at least 2 text lines
     if (heading && y - lineHeight * 5 < bottom) nextPage();
-    if (heading && article) page.drawRectangle({ x: M - 10, y: y - 3, width: 3, height: size + 3, color: publicationAccent(article) });
+    let headingBarDrawn = false;
     const blockRuns = block.runs;
     const indent = !heading && !firstTitle && block.tag === 'p' ? publicationStandard.firstLineMm / 25.4 * 72 : 0;
     let firstLine = true;
@@ -277,6 +303,10 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
     const flushLine = (isParagraphEnd = false) => {
       if (!lineRuns.length) return;
       if (y - lineHeight < bottom) nextPage();
+      if (heading && article && !headingBarDrawn) {
+        page.drawRectangle({ x: M - 10, y: y - 3, width: 3, height: size + 3, color: publicationAccent(article) });
+        headingBarDrawn = true;
+      }
       const alignCenter = firstTitle;
       const currentMaxWidth = maxWidth();
       const currentIndent = firstLine ? indent : 0;
@@ -291,6 +321,7 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
       let x = alignCenter ? (W - lineWidth) / 2 : M + currentIndent;
       for (const run of lineRuns) {
         const font = run.bold || heading || firstTitle ? fontBold : fontRegular;
+        const runSize = run.script ? size * 0.7 : size;
         if (run.text === ' ') {
           x += font.widthOfTextAtSize(' ', size) + extraPerSpace;
           continue;
@@ -298,11 +329,11 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
         page.drawText(run.text, {
           x,
           y: y + (run.script === 'sup' ? size * 0.35 : run.script === 'sub' ? -size * 0.2 : 0),
-          size: run.script ? size * 0.7 : size,
+          size: runSize,
           font,
           color: heading || firstTitle ? rgb(0.063, 0.169, 0.247) : rgb(0.13, 0.17, 0.2),
         });
-        x += font.widthOfTextAtSize(run.text, size);
+        x += font.widthOfTextAtSize(run.text, runSize);
       }
       y -= lineHeight;
       firstLine = false;
@@ -310,6 +341,7 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
     };
     for (const run of blockRuns) {
       const parts = run.text.match(/\s+|\S+/g) || [];
+      const runSize = run.script ? size * 0.7 : size;
       for (const part of parts) {
         if (/^\s+$/.test(part)) {
           if (lineRuns.length) {
@@ -320,7 +352,7 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
           continue;
         }
         const font = run.bold || heading || firstTitle ? fontBold : fontRegular;
-        const wordWidth = font.widthOfTextAtSize(part, size);
+        const wordWidth = font.widthOfTextAtSize(part, runSize);
         if (lineWidth + wordWidth > maxWidth() && lineRuns.length) {
           if (lineRuns.at(-1)?.text === ' ') { lineRuns.pop(); lineWidth -= font.widthOfTextAtSize(' ', size); }
           flushLine(false);
@@ -329,7 +361,7 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
           lineRuns.push({ ...run, text: part, bold: run.bold || heading || firstTitle }); lineWidth += wordWidth;
         } else {
           for (const char of part) {
-            const charWidth = font.widthOfTextAtSize(char, size);
+            const charWidth = font.widthOfTextAtSize(char, runSize);
             if (lineWidth + charWidth > maxWidth() && lineRuns.length) flushLine(false);
             lineRuns.push({ ...run, text: char, bold: run.bold || heading || firstTitle }); lineWidth += charWidth;
           }
@@ -342,8 +374,145 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
   frame();
   const blocks = manuscriptBodyBlocks(manuscriptBlocks(html), article);
   if (!blocks.length) throw new ManuscriptFileError('DOCX ichida o‘qiladigan maqola matni topilmadi.');
-  const tableColumns = Math.max(1, ...blocks.filter(block => block.cells).map(block => block.cells!.reduce((sum, cell) => sum + cell.span, 0)));
-  for (const [index, block] of blocks.entries()) {
+  const computeTableWidths = (rows: ManuscriptBlock[], totalWidth: number, fontSize: number, padX: number) => {
+    const colCount = Math.max(1, ...rows.map(row => (row.cells || []).reduce((sum, cell) => sum + cell.span, 0)));
+    if (colCount === 1) return [totalWidth];
+    const desired = new Array<number>(colCount).fill(0);
+    const minColWidth = Math.min(28, totalWidth / colCount);
+    for (const row of rows) {
+      let col = 0;
+      for (const cell of row.cells || []) {
+        if (cell.span === 1 && cell.text) {
+          const textLines = cell.text.replace(/\r/g, '').split('\n');
+          const longestLine = Math.max(...textLines.map(line => fontRegular.widthOfTextAtSize(line, fontSize)), 0);
+          desired[col] = Math.max(desired[col], Math.min(totalWidth * 0.55, longestLine + padX * 2 + 2));
+        }
+        col += cell.span;
+      }
+    }
+    const weights = desired.map(w => Math.max(Math.pow(minColWidth, 0.72), Math.pow(Math.max(w, minColWidth), 0.72)));
+    const weightSum = weights.reduce((a, b) => a + b, 0);
+    let widths = weights.map(weight => (weight / weightSum) * totalWidth);
+    // Guarantee every column stays at least minColWidth so text never overlaps or wraps to 0 width.
+    const deficit = widths.reduce((sum, w) => sum + Math.max(0, minColWidth - w), 0);
+    if (deficit > 0) {
+      widths = widths.map(w => Math.max(minColWidth, w));
+      const excessTotal = widths.reduce((sum, w) => sum + Math.max(0, w - minColWidth), 0);
+      if (excessTotal > 0) {
+        widths = widths.map(w => w > minColWidth ? w - deficit * ((w - minColWidth) / excessTotal) : w);
+      }
+    }
+    return widths;
+  };
+  const drawTable = (rows: ManuscriptBlock[]) => {
+    const contentWidth = W - M * 2;
+    const colCount = Math.max(1, ...rows.map(row => (row.cells || []).reduce((sum, cell) => sum + cell.span, 0)));
+    const fontSize = colCount <= 4 ? 9 : colCount <= 6 ? 8 : colCount <= 8 ? 7 : 6.2;
+    const lineHeight = colCount <= 4 ? 12.5 : colCount <= 6 ? 11.2 : colCount <= 8 ? 9.8 : 8.8;
+    const padX = colCount <= 4 ? 5 : colCount <= 6 ? 4 : colCount <= 8 ? 3 : 2.5;
+    const padY = colCount <= 4 ? 5 : colCount <= 6 ? 4 : 3.5;
+    const colWidths = computeTableWidths(rows, contentWidth, fontSize, padX);
+    const borderColor = rgb(0.55, 0.63, 0.65);
+    const headerFill = rgb(0.92, 0.96, 0.96);
+    const textColor = rgb(0.13, 0.17, 0.2);
+
+    const drawRow = (row: ManuscriptBlock, isHeaderRow: boolean, forceTopBorder: boolean): boolean => {
+      const cells = row.cells || [];
+      if (!cells.length) return false;
+      let col = 0;
+      const cellSpecs = cells.map(cell => {
+        const x = M + colWidths.slice(0, col).reduce((a, b) => a + b, 0);
+        const width = colWidths.slice(col, col + cell.span).reduce((a, b) => a + b, 0);
+        const font = isHeaderRow || cell.isHeader || cell.isBold ? fontBold : fontRegular;
+        const innerWidth = Math.max(fontSize, width - padX * 2);
+        const lines = cell.text ? wrapPublicationText(cell.text, innerWidth, fontSize, font) : [''];
+        col += cell.span;
+        return { cell, x, width, font, lines };
+      });
+      const count = Math.max(1, ...cellSpecs.map(spec => spec.lines.length));
+      const fullHeight = count * lineHeight + padY * 2;
+      let pageBroken = false;
+      // Keep short rows together on one page instead of splitting them mid-cell.
+      if (y - fullHeight < bottom && fullHeight <= (top - bottom) * 0.45) {
+        nextPage();
+        pageBroken = true;
+      }
+      let offset = 0;
+      while (offset < count) {
+        const minSliceHeight = lineHeight + padY * 2;
+        if (y - minSliceHeight < bottom) {
+          nextPage();
+          pageBroken = true;
+        }
+        const maxTake = Math.max(1, Math.floor((y - bottom - padY * 2) / lineHeight));
+        const take = Math.min(count - offset, maxTake);
+        const height = take * lineHeight + padY * 2;
+        for (const spec of cellSpecs) {
+          if (isHeaderRow || spec.cell.isHeader) {
+            page.drawRectangle({ x: spec.x, y: y - height, width: spec.width, height, color: headerFill });
+          }
+          // Left, right and bottom borders always; skip top border for vertical rowspan continuations unless on a new page.
+          page.drawLine({ start: { x: spec.x, y }, end: { x: spec.x, y: y - height }, thickness: 0.5, color: borderColor });
+          page.drawLine({ start: { x: spec.x + spec.width, y }, end: { x: spec.x + spec.width, y: y - height }, thickness: 0.5, color: borderColor });
+          if (offset + take >= count) {
+            page.drawLine({ start: { x: spec.x, y: y - height }, end: { x: spec.x + spec.width, y: y - height }, thickness: 0.5, color: borderColor });
+          }
+          if (offset === 0 && (!spec.cell.mergedFromAbove || forceTopBorder || pageBroken)) {
+            page.drawLine({ start: { x: spec.x, y }, end: { x: spec.x + spec.width, y }, thickness: isHeaderRow ? 0.8 : 0.5, color: isHeaderRow ? rgb(0.063, 0.169, 0.247) : borderColor });
+          }
+          spec.lines.slice(offset, offset + take).forEach((line, lineIndex) => {
+            if (!line) return;
+            page.drawText(line, {
+              x: spec.x + padX,
+              y: y - padY - fontSize * 0.85 - lineIndex * lineHeight,
+              size: fontSize,
+              font: spec.font,
+              color: isHeaderRow || spec.cell.isHeader ? rgb(0.063, 0.169, 0.247) : textColor,
+            });
+          });
+        }
+        y -= height;
+        offset += take;
+        if (offset < count) {
+          nextPage();
+          pageBroken = true;
+        }
+      }
+      return pageBroken;
+    };
+
+    const headerIsExplicit = Boolean(
+      rows[0]?.cells?.length
+      && rows[0].cells.some(cell => cell.text.trim())
+      && (rows[0].cells.every(cell => cell.isHeader || !cell.text.trim())
+        || rows[0].cells.every(cell => cell.isBold || !cell.text.trim()))
+    );
+    // Ensure a crisp visual gap above the table without crowding the caption.
+    y -= 2;
+    rows.forEach((row, rowIndex) => {
+      const isHeaderRow = headerIsExplicit && rowIndex === 0;
+      const fullHeightEstimate = (() => {
+        const c = row.cells || [];
+        let col = 0;
+        const maxLines = Math.max(1, ...c.map(cell => {
+          const w = colWidths.slice(col, col + cell.span).reduce((a, b) => a + b, 0);
+          col += cell.span;
+          const font = isHeaderRow || cell.isHeader || cell.isBold ? fontBold : fontRegular;
+          return cell.text ? wrapPublicationText(cell.text, Math.max(fontSize, w - padX * 2), fontSize, font).length : 1;
+        }));
+        return maxLines * lineHeight + padY * 2;
+      })();
+      if (rowIndex > 0 && headerIsExplicit && y - fullHeightEstimate < bottom) {
+        nextPage();
+        drawRow(rows[0], true, true);
+      }
+      drawRow(row, isHeaderRow, rowIndex === 0);
+    });
+    // Advance well below the table's bottom border so the next line's ascenders never touch or overlap it.
+    y -= 22;
+  };
+  for (let index = 0; index < blocks.length; index++) {
+    const block = blocks[index];
     if (block.image) {
       const base64 = block.image.match(/^data:image\/[^;]+;base64,([\s\S]+)$/)?.[1];
       if (!base64) throw new ManuscriptFileError('Word rasmi o‘qilmadi.');
@@ -353,25 +522,11 @@ async function typesetDocx(html: string, settings: JournalSettings, article?: Ar
       page.drawImage(image, { x: (W - dimensions.width) / 2, y: y - dimensions.height, ...dimensions });
       y -= dimensions.height + 12;
     } else if (block.cells?.length) {
-      const cellWidth = (W - M * 2) / tableColumns;
-      const lines = block.cells.map(cell => wrapPublicationText(cell.text, cellWidth * cell.span - 12, 9, fontRegular));
-      let offset = 0;
-      const count = Math.max(...lines.map(cell => cell.length));
-      while (offset < count) {
-        if (y - 30 < bottom) nextPage();
-        const take = Math.min(count - offset, Math.floor((y - bottom - 12) / 14));
-        const height = take * 14 + 12;
-        let x = M;
-        block.cells.forEach((cell, cellIndex) => {
-          const width = cellWidth * cell.span;
-          page.drawRectangle({ x, y: y - height, width, height, borderWidth: 0.5, borderColor: rgb(0.5, 0.6, 0.6) });
-          lines[cellIndex].slice(offset, offset + take).forEach((line, lineIndex) => page.drawText(line, { x: x + 6, y: y - 15 - lineIndex * 14, size: 9, font: fontRegular }));
-          x += width;
-        });
-        y -= height; offset += take;
-        if (offset < count) nextPage();
+      const tableRows: ManuscriptBlock[] = [block];
+      while (index + 1 < blocks.length && blocks[index + 1].cells?.length && blocks[index + 1].tableId === block.tableId) {
+        tableRows.push(blocks[++index]);
       }
-      y -= 6;
+      drawTable(tableRows);
     } else drawBlock(block, index);
   }
   pdf.getPages().forEach((sheet, index) => {

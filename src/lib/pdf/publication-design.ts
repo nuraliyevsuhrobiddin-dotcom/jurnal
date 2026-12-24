@@ -14,7 +14,7 @@ export const PUBLICATION_DESIGN = 'AGM_ATLAS_2';
  * them. Bump the number whenever DOCX typesetting or PDF framing changes, so
  * existing publications are rebuilt from their source again.
  */
-export const PUBLICATION_SOURCE_LAYOUT = 'AGM_SOURCE_LAYOUT_1';
+export const PUBLICATION_SOURCE_LAYOUT = 'AGM_SOURCE_LAYOUT_2';
 
 /** Exact keyword lookup; PDF keywords are one space-separated string. */
 export function hasPdfKeyword(keywords: string | undefined, keyword: string) {

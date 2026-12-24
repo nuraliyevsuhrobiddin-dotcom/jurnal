@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { PDFDocument, PDFDict, PDFName } from 'pdf-lib';
 import sharp from 'sharp';
-import { manuscriptToPdf, manuscriptBodyBlocks, publicationBodyPageCount, linearizeWordEquations } from '@/lib/pdf/manuscript-conversion';
+import { manuscriptToPdf, manuscriptBlocks, manuscriptBodyBlocks, publicationBodyPageCount, linearizeWordEquations } from '@/lib/pdf/manuscript-conversion';
+import { PUBLICATION_SOURCE_LAYOUT } from '@/lib/pdf/publication-design';
 import { generateArticleTitlePagePdf, assemblePublicationPdf } from '@/lib/pdf/generator';
 import { generatePolicyPdf } from '@/lib/pdf/policy-generator';
 import { getPolicyDocument } from '@/lib/policies';
@@ -121,6 +122,36 @@ describe('Full manuscript conversion', () => {
       block('Research body paragraph text.'),
     ];
     expect(manuscriptBodyBlocks(blocks, article)).toEqual(blocks.slice(8));
+  });
+  it('preserves tableId, colspan, rowspan alignment and header flags across multiple tables', () => {
+    const html = [
+      '<table><tr><th>Col 1</th><th>Col 2</th></tr><tr><td>A</td><td>B</td></tr></table>',
+      '<table>',
+      '<tr><th>№</th><th>Group</th><th>Metric 1</th><th>Metric 2</th><th>Metric 3</th><th>Notes</th></tr>',
+      '<tr><td rowspan="2">1</td><td>Alpha</td><td>10</td><td>20</td><td>30</td><td>First row long description</td></tr>',
+      '<tr><td>Beta</td><td>11</td><td>21</td><td>31</td><td>Second row aligned under Group</td></tr>',
+      '</table>',
+    ].join('');
+    const blocks = manuscriptBlocks(html);
+    expect(blocks.length).toBe(5);
+    expect(blocks[0].tableId).toBe(0);
+    expect(blocks[0].cells?.every(c => c.isHeader)).toBe(true);
+    expect(blocks[2].tableId).toBe(1);
+    expect(blocks[3].tableId).toBe(1);
+    // Second row of table 2 has 6 slots (slot 0 preserved as mergedFromAbove placeholder)
+    expect(blocks[4].cells?.length).toBe(6);
+    expect(blocks[4].cells?.[0].mergedFromAbove).toBe(true);
+    expect(blocks[4].cells?.[1].text).toBe('Beta');
+  });
+  it('renders multiple tables with different widths and a wide 7-column table without error', async () => {
+    const smallTable = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>No</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Short description value</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+    const wideCells = (prefix: string) => Array.from({ length: 7 }, (_, i) => `<w:tc><w:p><w:r><w:t>${prefix} ${i + 1}</w:t></w:r></w:p></w:tc>`).join('');
+    const wideTable = `<w:tbl><w:tr>${wideCells('Header')}</w:tr><w:tr>${wideCells('Data value')}</w:tr></w:tbl>`;
+    const body = `<w:p><w:r><w:t>Table test</w:t></w:r></w:p>${smallTable}<w:p><w:r><w:t>Second table</w:t></w:r></w:p>${wideTable}`;
+    const bytes = await manuscriptToPdf(await docx(body), 'docx', settings);
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getKeywords()).toContain(PUBLICATION_SOURCE_LAYOUT);
   });
   it('does not trust a body-page marker exceeding the actual document', async () => {
     const pdf = await PDFDocument.create(); pdf.addPage();
