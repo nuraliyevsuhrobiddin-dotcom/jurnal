@@ -42,11 +42,18 @@ export function extractManuscriptMetadata(text: string) {
     }
   }
   const referencesAt = lines.findIndex(line => /^(?:\d+[.)]?\s+)?(?:references|bibliography|adabiyotlar|foydalanilgan adabiyotlar|литература|список литературы)\s*[:.]?$/i.test(line));
+  const cleanAuthorName = (value: string) => value.replace(/(?:[¹²³⁴⁵⁶⁷⁸⁹⁰*]|\d{1,2})+$/g, '').replace(/^\d+[.)]\s*/, '').trim();
+  const isAuthorName = (value: string) => /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(cleanAuthorName(value));
   const authorLabel = /^(?:corresponding\s+author|author(?:\s+(?:name|\d+))?|muallif|mas['’‘`]?ul muallif|автор|контактный автор)\s*:\s*/i;
-  const authorName = labeled(authorLabel) || front.find(line => line !== title && !line.includes(':') && /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(line) && !/\b(?:university|institute|college|department|universitet|institut|kafedra)\b/i.test(line));
+  const labeledTitleIndex = front.findIndex(line => titlePattern.test(line));
+  const titleIndex = title ? labeledTitleIndex >= 0 ? labeledTitleIndex : front.indexOf(title) : -1;
+  const byline = titleIndex >= 0 ? front[titleIndex + 1] : undefined;
+  const authorName = labeled(authorLabel)
+    || (byline?.includes(',') && isAuthorName(byline.split(',')[0]) ? cleanAuthorName(byline.split(',')[0]) : undefined)
+    || front.find(line => line !== title && !line.includes(':') && isAuthorName(line) && !/\b(?:university|institute|college|department|universitet|institut|kafedra)\b/i.test(line));
   const parseAuthorEntry = (value: string, isCorresponding = false) => {
     const parts = value.split('|').map(part => part.trim());
-    const full_name = (parts[0] || '').replace(/^\d+[.)]\s*/, '').replace(/[¹²³⁴⁵*]+$/g, '').replace(/\s*\(corresponding\)$/i, '').trim().slice(0, 150);
+    const full_name = cleanAuthorName((parts[0] || '').replace(/\s*\(corresponding\)$/i, '')).slice(0, 150);
     if (!full_name || /^\{\{|^(?:author|coauthor|coauthors?)$/i.test(full_name)) return undefined;
     const email = parts.map(part => part.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]).find(Boolean) || '';
     const orcid = parts.map(part => part.match(/(?:https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i)?.[0]).find(Boolean)?.replace(/^https?:\/\/orcid\.org\//i, '') || '';
@@ -74,13 +81,11 @@ export function extractManuscriptMetadata(text: string) {
     ? coauthorValue.split(/\s*;\s*/).map(value => parseAuthorEntry(value)).filter((author): author is NonNullable<typeof author> => Boolean(author))
     : [];
   const namesOnSeparateLines = front
-    .filter(line => line !== title && line !== authorName && !line.includes(':') && /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(line) && !/\b(?:university|institute|college|department|universitet|institut|kafedra)\b/i.test(line))
-    .map(line => parseAuthorEntry(line))
+    .filter(line => line !== title && line !== authorName && !line.includes(':') && isAuthorName(line) && !/\b(?:university|institute|college|department|universitet|institut|kafedra)\b/i.test(line))
+    .map(line => parseAuthorEntry(cleanAuthorName(line)))
     .filter((author): author is NonNullable<typeof author> => Boolean(author));
-  const titleIndex = title ? front.indexOf(title) : -1;
-  const byline = titleIndex >= 0 ? front[titleIndex + 1] : undefined;
   const namesOnByline = byline && byline.includes(',') && !byline.includes('@')
-    ? byline.split(/\s*,\s*/).map(value => value.replace(/[¹²³⁴⁵*]+$/g, '').trim()).filter(value => /^[\p{L}][\p{L}\p{M}'’‘`.-]+(?:\s+[\p{L}\p{M}'’‘`.-]+){1,4}$/u.test(value)).map(value => parseAuthorEntry(value)).filter((author): author is NonNullable<typeof author> => Boolean(author))
+    ? byline.split(/\s*,\s*/).map(cleanAuthorName).filter(isAuthorName).map(value => parseAuthorEntry(value)).filter((author): author is NonNullable<typeof author> => Boolean(author))
     : [];
   const orcidByAuthor = new Map<number, string>();
   let nextOrcidIndex = 0;

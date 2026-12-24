@@ -5,8 +5,10 @@ import { NextRequest } from 'next/server';
 import { extractManuscriptMetadata } from '@/lib/manuscript-metadata';
 import { manuscriptSubmissionSchema } from '@/lib/submission-validation';
 import { POST } from '@/app/api/submissions/metadata/route';
+import { POST as parseAdminDocx } from '@/app/api/admin/docx/parse/route';
 
 vi.mock('@/lib/request-limit', () => ({ protectRequest: vi.fn(async () => null) }));
+vi.mock('@/lib/admin-access', () => ({ adminAccess: vi.fn(async () => null) }));
 
 describe('Multilingual manuscript metadata', () => {
   it('does not use a UDC code as the title and detects an unlabeled corresponding author', () => {
@@ -62,6 +64,25 @@ Main text`);
     ]);
   });
 
+  it('recognizes a comma-separated author byline with numeric affiliation markers', () => {
+    const metadata = extractManuscriptMetadata(`Title: Research in higher education
+Jane Smith1, John Doe2
+1 Example University
+2 Research Institute
+ORCID 1: 0000-0002-1825-0097
+ORCID 2: 0000-0003-1415-9265
+Abstract
+This study reports methods and findings in sufficient detail for review.
+Keywords: education; research
+Introduction
+Main text`);
+
+    expect(metadata.authors.map(author => [author.full_name, author.orcid])).toEqual([
+      ['Jane Smith', '0000-0002-1825-0097'],
+      ['John Doe', '0000-0003-1415-9265'],
+    ]);
+  });
+
   it('extracts multiline abstracts, explicit author details, keywords and references', () => {
     const metadata = extractManuscriptMetadata(`Title: Climate and agriculture
 Corresponding author: Jane Smith
@@ -104,6 +125,19 @@ Smith, J. (2025). Climate research.`);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ success: true, metadata: { title: 'Climate and agriculture', abstract: 'Research findings from a scientific study.', keywords: 'climate, agriculture' } });
     expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('imports both marked authors and ORCIDs through the admin Word upload API', async () => {
+    const archive = await JSZip.loadAsync(await readFile('tests/fixtures/manuscript.docx'));
+    archive.file('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Title: Research in higher education</w:t></w:r></w:p><w:p><w:r><w:t>Jane Smith1, John Doe2</w:t></w:r></w:p><w:p><w:r><w:t>ORCID 1: 0000-0002-1825-0097</w:t></w:r></w:p><w:p><w:r><w:t>ORCID 2: 0000-0003-1415-9265</w:t></w:r></w:p><w:p><w:r><w:t>Abstract</w:t></w:r></w:p><w:p><w:r><w:t>This study reports methods and findings in sufficient detail for review.</w:t></w:r></w:p><w:p><w:r><w:t>Keywords: education; research</w:t></w:r></w:p><w:p><w:r><w:t>Introduction</w:t></w:r></w:p></w:body></w:document>');
+    const form = new FormData();
+    form.set('file', new File([new Uint8Array(await archive.generateAsync({ type: 'nodebuffer' }))], 'authors.docx'));
+    const response = await parseAdminDocx(new NextRequest('http://localhost/api/admin/docx/parse', { method: 'POST', body: form }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).metadata.authors).toMatchObject([
+      { full_name: 'Jane Smith', orcid: '0000-0002-1825-0097', is_corresponding: true },
+      { full_name: 'John Doe', orcid: '0000-0003-1415-9265', is_corresponding: false },
+    ]);
   });
 
   it('rejects renamed ZIP files and cross-origin requests', async () => {
