@@ -9,6 +9,21 @@ import { POST } from '@/app/api/submissions/metadata/route';
 vi.mock('@/lib/request-limit', () => ({ protectRequest: vi.fn(async () => null) }));
 
 describe('Multilingual manuscript metadata', () => {
+  it('does not use a UDC code as the title and detects an unlabeled corresponding author', () => {
+    const metadata = extractManuscriptMetadata(`UDC: 372.851:37:02
+Teaching methods in modern education
+Nasirullayevaf Arzonaxon
+nasirullayevafarzonaxon@gmail.com
+Abstract
+This study examines teaching methods and their outcomes.
+Keywords: education; teaching
+1. Introduction
+Main text`);
+    expect(metadata.title).toBe('Teaching methods in modern education');
+    expect(metadata.author_name).toBe('Nasirullayevaf Arzonaxon');
+    expect(metadata.email).toBe('nasirullayevafarzonaxon@gmail.com');
+  });
+
   it('extracts multiline abstracts, explicit author details, keywords and references', () => {
     const metadata = extractManuscriptMetadata(`Title: Climate and agriculture
 Corresponding author: Jane Smith

@@ -69,6 +69,9 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
       if (!response.ok || !result.success) throw new Error(result.error || t("Word metadata could not be read."));
       if (id !== extractionId.current) return;
       setFields(current => applyManuscriptSuggestions(current, result.metadata as ManuscriptMetadata));
+      if (Array.isArray(result.metadata.coauthors) && result.metadata.coauthors.length) {
+        setCoauthors(current => current.length ? current : result.metadata.coauthors.map((author: Omit<Coauthor, 'id'>) => ({ ...author, id: crypto.randomUUID() })));
+      }
       setReport(result.report);
       setExtractionNote(result.report.found.length ? t("Review the detected values below. Your manual edits have been preserved.") : t("No supported metadata headings were found. Use the Word template or complete the fields manually."));
     } catch (cause) {
