@@ -9,7 +9,10 @@ export default function AdminArticlesPage() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('status') || '';
+  });
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
@@ -129,6 +132,32 @@ export default function AdminArticlesPage() {
         </Link>
       </div>
 
+      {/* Status Tabs for quick workflow navigation */}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Maqola holati bo‘yicha filtrlash">
+        {[
+          { value: '', label: 'Barchasi' },
+          { value: 'draft', label: 'Yangi / Qoralama' },
+          { value: 'under_review', label: 'Tekshiruvda' },
+          { value: 'approved', label: 'Nashrga tayyor' },
+          { value: 'published', label: 'Nashr qilingan' },
+        ].map(tab => (
+          <button
+            key={tab.value || 'all'}
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === tab.value}
+            onClick={() => { setStatusFilter(tab.value); setPage(1); }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
+              statusFilter === tab.value
+                ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-xl academic-border academic-shadow flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1 flex items-center bg-slate-50 rounded-lg border border-slate-200 px-3">
@@ -184,16 +213,28 @@ export default function AdminArticlesPage() {
                   <tr key={article.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-4 px-4 max-w-md">
                       <div className="font-bold text-navy-900 line-clamp-2">
-                        {article.title_uz}
+                        {article.title_uz || article.title_en}
                       </div>
                       <div className="text-xs text-slate-500 mt-1">
                         {(article.authors || []).map(a => a.full_name).join(', ') || 'Muallif ko‘rsatilmagan'}
+                        {(article.authors || []).length > 1 && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 text-[10px] font-semibold">
+                            {(article.authors || []).length} muallif
+                          </span>
+                        )}
                       </div>
                     </td>
 
                     <td className="py-4 px-4 text-xs whitespace-nowrap text-slate-600">
                       {article.issue ? (
-                        <span>Vol. {article.issue.volume}, No. {article.issue.issue_number} ({article.issue.year})</span>
+                        <div>
+                          <span>Vol. {article.issue.volume}, No. {article.issue.issue_number} ({article.issue.year})</span>
+                          {article.page_first != null && (
+                            <span className="block text-[11px] text-slate-500">
+                              {article.page_first}{article.page_last && article.page_last !== article.page_first ? `–${article.page_last}` : ''}-bet
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-slate-500 italic">Son biriktirilmagan</span>
                       )}
@@ -207,7 +248,15 @@ export default function AdminArticlesPage() {
                         article.status === 'withdrawn' ? 'bg-rose-100 text-rose-800' :
                         'bg-slate-200 text-slate-700'
                       }`}>
-                        {article.status}
+                        {{
+                          draft: 'Qoralama',
+                          under_review: 'Tekshiruvda',
+                          approved: 'Nashrga tayyor',
+                          published: 'Nashr qilingan',
+                          rejected: 'Rad etilgan',
+                          withdrawn: 'Qaytarilgan',
+                          archived: 'Arxivlangan',
+                        }[article.status] || article.status}
                       </span>
                     </td>
 
@@ -261,12 +310,19 @@ export default function AdminArticlesPage() {
                               <Award className="w-4 h-4" />
                             </button>
                             <Link
-                              href={`/uz/article/${article.slug}`}
+                              href={`/${article.original_language || 'uz'}/article/${article.slug}`}
                               target="_blank"
                               title="Ommaviy sahifani ko‘rish"
                               className="p-1.5 rounded text-slate-500 hover:text-slate-700"
                             >
                               <ExternalLink className="w-4 h-4" />
+                            </Link>
+                            <Link
+                              href={`/admin/certificates?article=${encodeURIComponent(article.id)}`}
+                              title="Ushbu maqola sertifikatlarini ko‘rish va yuklab olish"
+                              className="px-2 py-1 rounded bg-teal-50 text-teal-800 hover:bg-teal-100 font-semibold text-xs border border-teal-200"
+                            >
+                              Sertifikatlar
                             </Link>
                           </>
                         )}

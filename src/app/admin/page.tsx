@@ -12,6 +12,11 @@ export default async function AdminDashboardPage() {
   ]);
 
   const recentArticles = articles.slice(0, 5);
+  const pendingArticles = articles.filter(article => ['approved', 'under_review', 'draft'].includes(article.status))
+    .sort((a, b) => {
+      const rank = { approved: 0, under_review: 1, draft: 2 } as Record<string, number>;
+      return (rank[a.status] ?? 9) - (rank[b.status] ?? 9);
+    });
   const incompletePublished = articles.filter(article => article.status === 'published')
     .map(article => ({ article, gaps: internationalMetadataGaps(article) }))
     .filter(item => item.gaps.length > 0);
@@ -63,45 +68,88 @@ export default async function AdminDashboardPage() {
       {/* Real Statistics Grid (Section 8.1) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {/* Published */}
-        <div className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2">
+        <Link href="/admin/articles?status=published" className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2 hover:border-emerald-300 transition-colors">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-emerald-700 uppercase">Nashr qilingan</span>
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-navy-900">{stats.publishedArticles}</div>
-          <p className="text-[11px] text-slate-500">Ommaviy saytda o‘qilmoqda</p>
-        </div>
+          <p className="text-[11px] text-slate-500">Ro‘yxatni ko‘rish →</p>
+        </Link>
 
         {/* Under Review */}
-        <div className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2">
+        <Link href="/admin/articles?status=under_review" className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2 hover:border-gold-300 transition-colors">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-gold-700 uppercase">Tekshiruvda</span>
             <Clock className="w-5 h-5 text-gold-700" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-navy-900">{stats.underReviewArticles}</div>
-          <p className="text-[11px] text-slate-500">Taqriz jarayonidagi ishlar</p>
-        </div>
+          <p className="text-[11px] text-slate-500">Ko‘rib chiqish →</p>
+        </Link>
 
         {/* Drafts */}
-        <div className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2">
+        <Link href="/admin/articles?status=draft" className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2 hover:border-slate-400 transition-colors">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-600 uppercase">Qoralamalar (Draft)</span>
+            <span className="text-xs font-bold text-slate-600 uppercase">Yangi / Qoralamalar</span>
             <FileText className="w-5 h-5 text-slate-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-navy-900">{stats.draftArticles}</div>
-          <p className="text-[11px] text-slate-500">Tahrirlanmoqda</p>
-        </div>
+          <p className="text-[11px] text-slate-500">Navbatni ko‘rish →</p>
+        </Link>
 
         {/* Certificates */}
-        <div className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2">
+        <Link href="/admin/certificates" className="bg-white p-5 rounded-2xl academic-border academic-shadow space-y-2 hover:border-teal-300 transition-colors">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-teal-700 uppercase">Sertifikatlar</span>
             <Award className="w-5 h-5 text-teal-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-navy-900">{stats.totalCertificates}</div>
-          <p className="text-[11px] text-slate-500">QR tasdiqlangan hujjatlar</p>
-        </div>
+          <p className="text-[11px] text-slate-500">Yuklab olish →</p>
+        </Link>
       </div>
+
+      {/* Action Queue: Articles Waiting for Editorial Action */}
+      {pendingArticles.length > 0 && (
+        <section className="bg-white rounded-2xl border border-amber-200 academic-shadow p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-3">
+            <h2 className="text-base font-bold text-navy-900">
+              Nashr va tekshiruv kutayotgan maqolalar ({pendingArticles.length} ta)
+            </h2>
+            <div className="flex items-center gap-3 text-xs font-semibold">
+              <Link href="/admin/articles?status=approved" className="text-teal-800 hover:underline">
+                Nashrga tayyor ({stats.approvedArticles})
+              </Link>
+              <Link href="/admin/articles?status=draft" className="text-slate-600 hover:underline">
+                Yangi ({stats.draftArticles})
+              </Link>
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            {pendingArticles.slice(0, 8).map(art => (
+              <div key={art.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-navy-900 truncate">{art.title_uz || art.title_en}</div>
+                  <div className="text-slate-500 truncate mt-0.5">
+                    {(art.authors || []).map(a => a.full_name).join(', ') || 'Muallif ko‘rsatilmagan'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    art.status === 'approved' ? 'bg-teal-100 text-teal-800' :
+                    art.status === 'under_review' ? 'bg-gold-100 text-gold-800' :
+                    'bg-slate-200 text-slate-800'
+                  }`}>
+                    {art.status === 'approved' ? 'Nashrga tayyor' : art.status === 'under_review' ? 'Tekshiruvda' : 'Qoralama'}
+                  </span>
+                  <Link href={`/admin/articles/${art.id}/edit`} className="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white font-semibold text-xs">
+                    Ochish →
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Secondary Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

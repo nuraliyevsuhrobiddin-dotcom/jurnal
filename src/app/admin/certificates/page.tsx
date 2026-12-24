@@ -9,6 +9,11 @@ export default function AdminCertificatesPage() {
   const [certs, setCerts] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'valid' | 'revoked' | 'all'>('valid');
+  const [articleFilter, setArticleFilter] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('article') || '';
+  });
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState<string | null>(null);
 
@@ -78,11 +83,32 @@ export default function AdminCertificatesPage() {
     }
   };
 
-  const filtered = certs.filter(c =>
-    !search ||
-    c.certificate_number.toLowerCase().includes(search.toLowerCase()) ||
-    c.author_name.toLowerCase().includes(search.toLowerCase()) ||
-    c.article_title.toLowerCase().includes(search.toLowerCase())
+  const validCount = certs.filter(c => c.status === 'valid').length;
+  const revokedCount = certs.filter(c => c.status === 'revoked').length;
+
+  const filtered = certs.filter(c => {
+    if (articleFilter && c.article_id !== articleFilter) return false;
+    if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+    return !search ||
+      c.certificate_number.toLowerCase().includes(search.toLowerCase()) ||
+      c.author_name.toLowerCase().includes(search.toLowerCase()) ||
+      c.article_title.toLowerCase().includes(search.toLowerCase());
+  });
+
+  // Group certificates by article so co-authors' certificates appear together cleanly
+  const grouped = Object.values(
+    filtered.reduce<Record<string, { articleId: string; title: string; issue: string; items: Certificate[] }>>((acc, cert) => {
+      if (!acc[cert.article_id]) {
+        acc[cert.article_id] = {
+          articleId: cert.article_id,
+          title: cert.article_title,
+          issue: `Vol. ${cert.issue_volume}, No. ${cert.issue_number} (${cert.issue_year})`,
+          items: [],
+        };
+      }
+      acc[cert.article_id].items.push(cert);
+      return acc;
+    }, {})
   );
 
   return (
@@ -100,6 +126,41 @@ export default function AdminCertificatesPage() {
         </div>
       </div>
 
+      {/* Status Filter Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sertifikat holati bo‘yicha filtrlash">
+          {([
+            { value: 'valid', label: `Haqiqiy (${validCount})` },
+            { value: 'revoked', label: `Bekor qilingan (${revokedCount})` },
+            { value: 'all', label: `Barchasi (${certs.length})` },
+          ] as const).map(tab => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === tab.value}
+              onClick={() => setStatusFilter(tab.value)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                statusFilter === tab.value
+                  ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {articleFilter && (
+          <button
+            type="button"
+            onClick={() => { setArticleFilter(''); window.history.replaceState(null, '', '/admin/certificates'); }}
+            className="text-xs font-semibold text-teal-800 underline"
+          >
+            Filtrni tozalash (barcha maqolalar)
+          </button>
+        )}
+      </div>
+
       {/* Search Input */}
       <div className="bg-white p-3 rounded-xl academic-border academic-shadow">
         <div className="relative flex items-center bg-slate-50 rounded-lg px-3">
@@ -114,108 +175,118 @@ export default function AdminCertificatesPage() {
         </div>
       </div>
 
-      {/* Certificates Table */}
-      <div className="bg-white rounded-2xl academic-border academic-shadow overflow-hidden">
+      {/* Certificates Grouped by Article */}
+      <div className="space-y-4">
         {loading ? (
-          <div className="p-12 text-center text-slate-500 text-sm">
+          <div className="bg-white rounded-2xl academic-border academic-shadow p-12 text-center text-slate-500 text-sm">
             Sertifikatlar yuklanmoqda...
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 text-sm">
+        ) : grouped.length === 0 ? (
+          <div className="bg-white rounded-2xl academic-border academic-shadow p-12 text-center text-slate-500 text-sm">
             Mos keluvchi sertifikatlar topilmadi.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm text-slate-700">
-              <thead className="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
-                <tr>
-                  <th className="py-3.5 px-4 font-semibold">Sertifikat Nomeri</th>
-                  <th className="py-3.5 px-4 font-semibold">Muallif & Tashkilot</th>
-                  <th className="py-3.5 px-4 font-semibold">Maqola</th>
-                  <th className="py-3.5 px-4 font-semibold">Sana</th>
-                  <th className="py-3.5 px-4 font-semibold">Holati</th>
-                  <th className="py-3.5 px-4 font-semibold text-right">Amallar</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map(cert => (
-                  <tr key={cert.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-4 px-4 font-mono font-bold text-navy-900 whitespace-nowrap">
-                      {cert.certificate_number}
-                      <span className="block text-[10px] text-slate-500 font-sans">{cert.verification_code}</span>
-                    </td>
+          grouped.map(group => (
+            <section key={group.articleId} className="bg-white rounded-2xl academic-border academic-shadow overflow-hidden">
+              <div className="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-navy-900 leading-snug">&ldquo;{group.title}&rdquo;</h2>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{group.issue}</p>
+                </div>
+                <span className="shrink-0 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">
+                  {group.items.length} ta sertifikat
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm text-slate-700">
+                  <thead className="bg-slate-100/70 text-slate-600 text-[10px] uppercase tracking-wider">
+                    <tr>
+                      <th className="py-2.5 px-4 font-semibold">Muallif & Tashkilot</th>
+                      <th className="py-2.5 px-4 font-semibold">Sertifikat Nomeri</th>
+                      <th className="py-2.5 px-4 font-semibold">Sana</th>
+                      <th className="py-2.5 px-4 font-semibold">Holati</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Yuklab olish / Amallar</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {group.items.map(cert => (
+                      <tr key={cert.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-4 text-xs">
+                          <div className="font-bold text-slate-900">{cert.author_name}</div>
+                          <div className="text-slate-500 text-[11px] line-clamp-1">{cert.author_affiliation}</div>
+                        </td>
 
-                    <td className="py-4 px-4 text-xs">
-                      <div className="font-bold text-slate-800">{cert.author_name}</div>
-                      <div className="text-slate-500 text-[11px] line-clamp-1">{cert.author_affiliation}</div>
-                    </td>
+                        <td className="py-3.5 px-4 font-mono text-xs font-bold text-navy-900 whitespace-nowrap">
+                          {cert.certificate_number}
+                          <span className="block text-[10px] text-slate-500 font-sans font-normal">{cert.verification_code}</span>
+                        </td>
 
-                    <td className="py-4 px-4 text-xs max-w-xs">
-                      <div className="font-medium text-slate-700 line-clamp-2">&ldquo;{cert.article_title}&rdquo;</div>
-                    </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500">
+                          {cert.issue_date}
+                        </td>
 
-                    <td className="py-4 px-4 whitespace-nowrap text-xs text-slate-500">
-                      {cert.issue_date}
-                    </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          {cert.status === 'valid' ? (
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                              Haqiqiy (Valid)
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold uppercase">
+                              Bekor qilingan
+                            </span>
+                          )}
+                        </td>
 
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      {cert.status === 'valid' ? (
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                          Haqiqiy (Valid)
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold uppercase">
-                          Bekor qilingan
-                        </span>
-                      )}
-                    </td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
+                            {cert.status === 'valid' && (
+                              <button
+                                type="button"
+                                onClick={() => void downloadCertificate(cert)}
+                                disabled={Boolean(downloading)}
+                                aria-label={`${cert.author_name} — ${cert.certificate_number} PDF yuklab olish`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold disabled:opacity-40"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>PDF</span>
+                              </button>
+                            )}
 
-                    <td className="py-4 px-4 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link
-                          href={`/certificate/${cert.certificate_number}`}
-                          target="_blank"
-                          title="Tekshirish sahifasini ochish"
-                          className="p-1.5 rounded text-slate-500 hover:text-navy-900 hover:bg-slate-100"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </Link>
+                            <Link
+                              href={`/certificate/${cert.certificate_number}`}
+                              target="_blank"
+                              title="Tekshirish sahifasini ochish"
+                              className="p-1.5 rounded text-slate-500 hover:text-navy-900 hover:bg-slate-100"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </Link>
 
-                        <button
-                          type="button"
-                          onClick={() => void downloadCertificate(cert)}
-                          disabled={Boolean(downloading) || cert.status !== 'valid'}
-                          aria-label={`${cert.certificate_number} PDF yuklab olish`}
-                          title="PDF yuklab olish"
-                          className="p-1.5 rounded text-gold-700 hover:text-gold-700 hover:bg-gold-50 disabled:opacity-40"
-                        >
-                          <Download className="w-4 h-4" />
-                        </button>
+                            {cert.status === 'valid' && (
+                              <button
+                                onClick={() => handleRevoke(cert)}
+                                title="Sertifikatni bekor qilish"
+                                className="p-1.5 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                              >
+                                <XCircle className="w-4 h-4" />
+                              </button>
+                            )}
 
-                        {cert.status === 'valid' && (
-                          <button
-                            onClick={() => handleRevoke(cert)}
-                            title="Sertifikatni bekor qilish"
-                            className="p-1.5 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50"
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() => handleDeleteCert(cert)}
-                          title="Sertifikatni butunlay o‘chirish"
-                          className="p-1.5 rounded text-red-500 hover:text-red-700 hover:bg-red-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                            <button
+                              onClick={() => handleDeleteCert(cert)}
+                              title="Sertifikatni butunlay o‘chirish"
+                              className="p-1.5 rounded text-red-500 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))
         )}
       </div>
     </div>
