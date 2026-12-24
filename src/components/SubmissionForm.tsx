@@ -17,6 +17,7 @@ const limits: Record<ManuscriptField, number> = { title: 500, abstract: 10000, k
 export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false, orcidIdentity }: { lang: Language; orcidEnabled?: boolean; orcidFailed?: boolean; orcidIdentity?: { id: string; name: string; environment: string } }) {
   const t = submissionTranslator(lang);
   const labels: Record<ManuscriptField, string> = { title: t("Article title"), abstract: t("Abstract"), keywords: t("Keywords"), author_name: t("Full name"), email: t("Email address"), affiliation: t("Affiliation"), country: t("Country") };
+  const orcidLabel = lang === 'uz' ? 'ORCID iD (ixtiyoriy)' : lang === 'ru' ? 'ORCID iD (необязательно)' : 'ORCID iD (optional)';
   const invalidFile = t("Choose a PDF or DOCX file no larger than 4 MB.");
   const orcidStartUrl = `/api/orcid/start?lang=${lang}`;
   const [fields, setFields] = useState<TrackedFields>({ values: { ...emptyManuscriptFields }, automatic: {}, edited: {} });
@@ -87,7 +88,7 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
       const fieldsWithErrors = [...new Set(result.error.issues.map(issue => String(issue.path[0] || 'submission')))];
       const reason = result.error.issues.some(issue => issue.message === 'Replace the template examples with your manuscript details.')
         ? 'Replace the template examples with your manuscript details.' : 'Please check the required fields:';
-      setError(`${t(reason)} ${fieldsWithErrors.map(field => labels[field as ManuscriptField] || (field === 'author_orcid' ? 'ORCID iD' : t(field))).join(', ')}.`);
+      setError(`${t(reason)} ${fieldsWithErrors.map(field => labels[field as ManuscriptField] || (field === 'author_orcid' ? orcidLabel : t(field))).join(', ')}.`);
       return false;
     }
     return true;
@@ -149,11 +150,11 @@ export function SubmissionForm({ lang, orcidEnabled = false, orcidFailed = false
               {report && <><p>{t("Detected:")}{' '}{report.found.map(field => labels[field]).join(', ') || t("none")}.</p><p>{t("Not detected:")}{' '}{report.missing.map(field => labels[field]).join(', ') || t("none")}{t(". Complete any empty fields.")}</p></>}
             </>}</div>
           </fieldset>
-          <fieldset><legend>{t("2. Corresponding author")}</legend><div className="submission-grid">{(['author_name', 'email', 'affiliation', 'country'] as const).map(input)}<label>ORCID iD (optional)<input type="text" inputMode="numeric" autoComplete="off" maxLength={37} placeholder="0000-0000-0000-0000" value={authorOrcid} onChange={event => setAuthorOrcid(event.target.value)} />{fields.automatic.author_name !== undefined && authorOrcid && <small>{t("Filled from the selected Word file. Please verify.")}</small>}</label></div></fieldset>
+          <fieldset><legend>{t("2. Corresponding author")}</legend><div className="submission-grid">{(['author_name', 'email', 'affiliation', 'country'] as const).map(input)}<label>{orcidLabel}<input type="text" inputMode="numeric" autoComplete="off" maxLength={37} placeholder="0000-0000-0000-0000" value={authorOrcid} onChange={event => setAuthorOrcid(event.target.value)} />{fields.automatic.author_name !== undefined && authorOrcid && <small>{t("Filled from the selected Word file. Please verify.")}</small>}</label></div></fieldset>
           <fieldset><legend>{t("3. Coauthors")}</legend><p>{t("Enter every additional author in publication order. The corresponding author is listed first.")}</p>
             {coauthors.map((author, index) => <fieldset key={author.id}><legend>{t("Coauthor")}{' '}{index + 1}</legend><div className="submission-grid">
               {(['full_name', 'email', 'affiliation', 'country'] as const).map(field => <label key={field}>{field === 'full_name' ? t("Full name") : field === 'email' ? t("Email (optional)") : field === 'affiliation' ? t("Affiliation") : t("Country")}{field !== 'email' && ' *'}<input type={field === 'email' ? 'email' : 'text'} required={field !== 'email'} minLength={field === 'email' ? undefined : 2} maxLength={field === 'affiliation' ? 500 : field === 'email' ? 254 : field === 'country' ? 100 : 150} value={author[field]} onChange={event => setCoauthors(current => current.map(item => item.id === author.id ? { ...item, [field]: event.target.value } : item))} /></label>)}
-              <label>ORCID iD (optional)<input type="text" inputMode="numeric" autoComplete="off" maxLength={37} placeholder="0000-0000-0000-0000" value={author.orcid} onChange={event => setCoauthors(current => current.map(item => item.id === author.id ? { ...item, orcid: event.target.value } : item))} /></label>
+              <label>{orcidLabel}<input type="text" inputMode="numeric" autoComplete="off" maxLength={37} placeholder="0000-0000-0000-0000" value={author.orcid} onChange={event => setCoauthors(current => current.map(item => item.id === author.id ? { ...item, orcid: event.target.value } : item))} /></label>
             </div><button type="button" onClick={() => setCoauthors(current => current.filter(item => item.id !== author.id))}>{t("Remove coauthor")}{' '}{index + 1}</button></fieldset>)}
             <button type="button" disabled={coauthors.length >= 30} onClick={() => setCoauthors(current => [...current, { id: crypto.randomUUID(), full_name: '', email: '', affiliation: '', country: '', orcid: '' }])}>{t("Add coauthor")}</button>
           </fieldset>
